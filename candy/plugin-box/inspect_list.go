@@ -125,11 +125,16 @@ func dispatchInspect(hc *hostClient, args []string) error {
 // inspectBindMounts prints the DEPLOY-OVERLAY (charly.yml) bind-mount config for a box — a pure sdk
 // read of the deploy state (no build-mode envelope). Ported byte-identically from the former core
 // InspectOverlayCmd (K5 seam-death — the hidden __box-inspect-overlay reentry is DELETED).
+//
+// The row is name/host/type only. A local `volume:` entry places a DECLARED volume with its backing
+// and host location and never restates the container path (D-VOL-2, spec#456's volume-sharing
+// cutover removed DeployVolume.Path); the container path lives on the candy volume and the image's
+// `ai.opencharly.volume` label, not the deploy overlay this command reads.
 func inspectBindMounts(ctx context.Context, ex *sdk.Executor, box, instance string) error {
 	if dc, derr := loaderkit.LoadHostDeployConfigViaExecutor(ctx, ex); derr == nil && dc != nil {
 		if overlay, ok := dc.Lookup(box, instance); ok {
 			for _, dv := range overlay.Volume {
-				fmt.Printf("%s\t%s\t%s\t%s\n", dv.Name, dv.Host, dv.Path, dv.Type)
+				fmt.Printf("%s\t%s\t%s\n", dv.Name, dv.Host, dv.Type)
 			}
 		}
 	}
