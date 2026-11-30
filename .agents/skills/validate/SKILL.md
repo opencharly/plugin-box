@@ -92,12 +92,18 @@ verb catalog. The validator enforces:
 - `env_file` accepts a path string (validated at runtime)
 - `security` at image level overrides layer-level security (not an error)
 
-### Bind Mount Rules
+### Volume placement rules (local `charly.yml`)
 
-- `name` and `path` required, name must match volume name regex
-- No duplicate names within an image
-- Encrypted: `host` must be empty; Plain: `host` required
-- Names matching layer volume names override the volume (note, not error)
+- A local `volume:` entry PLACES a volume its image's LAYER declares: `name` must match a declared
+  volume (an undeclared name is an error), and the entry carries only the backing (`type`) and,
+  for a bind, `host`.
+- `path` and `sharing` belong to the layer; a local one is a closed-schema error.
+- `type: bind` requires `host`; `type: encrypted` may take a `host`; a declared volume with no
+  local entry uses the default named backing.
+- No duplicate names within one deployment.
+- Sharing (the layer's) is orthogonal to the backing: a shared volume may be a named volume, a bind
+  or an encrypted store; the realized shared name carries the reserved
+  `charly-shared-<image-box>-` prefix, which must never collide with a deploy-named volume.
 - Warning if `gocryptfs` not in PATH when encrypted mounts exist
 
 ### Tunnel Rules
