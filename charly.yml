@@ -46,7 +46,8 @@ check-box-local:
     disposable: true
     lifecycle: dev
     description: >-
-      Sole R10 witness of candy/plugin-box's validate engine — a disposable
+      Sole R10 witness of candy/plugin-box's validate engine and of the
+      `box inspect --format bind_mounts` deploy-overlay reader — a disposable
       kind:local deploy on host: local. Each step writes a scratch project whose
       candy declares exactly one `plugin.providers` entry, runs
       `${CHARLY_BIN} box validate` in it, and asserts the diagnostic that entry
@@ -728,4 +729,53 @@ check-box-local:
             [ "$BRC" -ne 0 ] || { echo 'FAIL: a candy with no content at all validated clean'; exit 1; }
             echo "$BARE" | grep -q 'or an owned skill: node' || { echo 'FAIL: the finding does not name an owned skill node as install content'; exit 1; }
             echo BOX-SKILL-OWNER-CONTENT-OK
+          in_container: false
+      - check: >-
+          `charly box inspect <box> --format bind_mounts` prints each deploy-overlay
+          volume as a 3-column `name<TAB>host<TAB>type` row and NEVER a container-path
+          column. spec#456's volume-sharing cutover removed `DeployVolume.Path` and
+          D-VOL-2 says a local `volume:` entry never restates the container path, so
+          `inspectBindMounts` reads only name/host/type. This exercises the function
+          LIVE through the binary under test, against an ISOLATED per-host overlay
+          (`CHARLY_DEPLOY_CONFIG`) carrying one bind volume, so the step FAILS if a path
+          column (or a 4th field) returns, or if the overlay read stops emitting the
+          row at all — i.e. it cannot pass vacuously on an empty overlay.
+        id: box-inspect-bind-mounts
+        exit_status: 0
+        stdout:
+          - contains: BOX-INSPECT-BIND-MOUNTS-OK
+        context:
+          - runtime
+        command:
+          command: |-
+            set -eu
+            EV=".check/grammar-arms/box-inspect-bind-mounts.log"
+            mkdir -p "$(dirname "$EV")"
+            : > "$EV"
+            T=$(mktemp -d)
+            trap 'rm -rf "$T"' EXIT
+            mkdir -p "$T/proj/candy/bx" "$T/deploy"
+            printf 'discover:\n    - path: candy\n      recursive: true\n' > "$T/proj/charly.yml"
+            printf 'bx:\n    candy:\n        base: docker.io/library/alpine:3.20\n        build: [pac]\n        plan:\n            - check: fixture loads\n              id: fixture-ok\n              context:\n                - build\n              command: "true"\n' > "$T/proj/candy/bx/charly.yml"
+            printf 'bx:\n    pod:\n        image: docker.io/library/alpine:3.20\n        volume:\n            - name: models\n              type: bind\n              host: /tmp/charly-bindmounts-models\n        volume_project_checked: true\n' > "$T/deploy/charly.yml"
+            {
+              echo "binary under test: ${CHARLY_BIN}"
+              echo "version: $("${CHARLY_BIN}" version 2>/dev/null | tail -1)"
+              echo "invocation: box inspect bx --format bind_mounts (CHARLY_DEPLOY_CONFIG-isolated overlay, one bind volume)"
+              set +e
+              OUT=$(CHARLY_DEPLOY_CONFIG="$T/deploy/charly.yml" "${CHARLY_BIN}" -C "$T/proj" box inspect bx --format bind_mounts 2>&1)
+              RC=$?
+              set -e
+              echo "exit: $RC"
+              echo "--- output ---"
+              echo "$OUT"
+            } > "$EV" 2>&1
+            grep -q '^exit: 0$' "$EV" || { echo 'FAIL: box inspect exited non-zero'; cat "$EV"; exit 1; }
+            grep -qE '^version: .*2026\.[0-9]{3}\.[0-9]{4}' "$EV" || { echo 'FAIL: the binary under test reports no CalVer version, so it is not a valid instrument (R9)'; cat "$EV"; exit 1; }
+            ROW=$(printf '%s\n' "$OUT" | grep '^models' || true)
+            [ -n "$ROW" ] || { echo 'FAIL: no bind_mounts row printed — the isolated overlay read did not reach inspectBindMounts'; cat "$EV"; exit 1; }
+            [ "$(printf '%s' "$ROW" | awk -F'\t' '{print NF}')" -eq 3 ] || { echo 'FAIL: bind_mounts row is not 3 columns (name/host/type) — a path column is present'; cat "$EV"; exit 1; }
+            [ "$ROW" = "$(printf 'models\t/tmp/charly-bindmounts-models\tbind')" ] || { echo 'FAIL: bind_mounts row is not the expected name/host/type'; cat "$EV"; exit 1; }
+            cat "$EV"
+            echo BOX-INSPECT-BIND-MOUNTS-OK
           in_container: false
