@@ -37,7 +37,7 @@ func contentsFindings(t *testing.T, skills []string) []string {
 }
 
 func TestSkillOwnerIsInstallContent(t *testing.T) {
-	if hits := contentsFindings(t, []string{"arch", "arch-coder"}); len(hits) != 0 {
+	if hits := contentsFindings(t, []string{"arch", "arch-test"}); len(hits) != 0 {
 		t.Fatalf("a candy owning skill nodes was refused for having no install content: %q", hits)
 	}
 }
