@@ -2,7 +2,9 @@ package box
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"github.com/opencharly/sdk/rawbody"
 	"io"
 	"os"
@@ -10,6 +12,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/opencharly/sdk"
+	"github.com/opencharly/sdk/deploykit"
 	"github.com/opencharly/spec/spec"
 )
 
@@ -64,7 +68,7 @@ func TestInspectDefaultJSON_SnakeCaseCanonical(t *testing.T) {
 		BuilderCapabilities: []string{"pixi"},
 		Network:             "charly",
 		FullTag:             "ghcr.io/opencharly/charly-fedora:v1",
-		Ports:               []string{"8080:8080"},
+		Endpoints:           map[string]spec.Endpoint{"web": {Port: 8080, Transport: "tcp", Protocol: "http"}},
 		Volumes:             []spec.ResolvedVolumeMount{{VolumeName: "charly-fedora-data", ContainerPath: "/home/user/data"}},
 		Aliases:             rawbody.Encode([]spec.ResolvedCandyAlias{{Name: "rg", Command: "ripgrep"}}, "aliases"),
 		Engine:              "podman",
@@ -107,9 +111,13 @@ func TestInspectDefaultJSON_SnakeCaseCanonical(t *testing.T) {
   ],
   "network": "charly",
   "full_tag": "ghcr.io/opencharly/charly-fedora:v1",
-  "ports": [
-    "8080:8080"
-  ],
+  "endpoints": {
+    "web": {
+      "port": 8080,
+      "transport": "tcp",
+      "protocol": "http"
+    }
+  },
   "volumes": [
     {
       "volume_name": "charly-fedora-data",
@@ -133,11 +141,11 @@ func TestInspectDefaultJSON_SnakeCaseCanonical(t *testing.T) {
 // --include-disabled flags (the surface formerly on the core InspectCmd).
 func TestInspectGrammar_Parse(t *testing.T) {
 	var g inspectGrammar
-	if _, err := parseLeaf("inspect", &g, []string{"fedora", "--format", "ports", "-i", "dev", "--include-disabled"}); err != nil {
+	if _, err := parseLeaf("inspect", &g, []string{"fedora", "--format", "endpoints", "-i", "dev", "--include-disabled"}); err != nil {
 		t.Fatalf("parse: %v", err)
 	}
-	if g.Box != "fedora" || g.Format != "ports" || g.Instance != "dev" || !g.IncludeDisabled {
-		t.Errorf("parsed grammar = %+v, want fedora/ports/dev/true", g)
+	if g.Box != "fedora" || g.Format != "endpoints" || g.Instance != "dev" || !g.IncludeDisabled {
+		t.Errorf("parsed grammar = %+v, want fedora/endpoints/dev/true", g)
 	}
 }
 
@@ -153,7 +161,7 @@ func TestPrintInspectFormat_Coverage(t *testing.T) {
 		Distro:              []string{"fedora"},
 		Platforms:           []string{"linux/amd64"},
 		Candy:               []string{"ripgrep"},
-		Ports:               []string{"80:80"},
+		Endpoints:           map[string]spec.Endpoint{"web": {Port: 80, Transport: "tcp"}},
 		Volumes:             []spec.ResolvedVolumeMount{{VolumeName: "vn", ContainerPath: "/p"}},
 		Aliases:             rawbody.Encode([]spec.ResolvedCandyAlias{{Name: "a", Command: "c"}}, "aliases"),
 		// Engine intentionally empty → the "(global default)" fallback path.
@@ -161,7 +169,7 @@ func TestPrintInspectFormat_Coverage(t *testing.T) {
 	for _, f := range []string{
 		"tag", "base", "builder", "builds", "build", "distro", "pkg", "registry",
 		"platforms", "candy", "network", "status", "info",
-		"ports", "volumes", "aliases", "engine",
+		"endpoints", "volumes", "aliases", "engine",
 	} {
 		if err := printInspectFormat(view, f); err != nil {
 			t.Errorf("printInspectFormat(%q) errored: %v", f, err)
@@ -283,5 +291,55 @@ func TestListServices_InitSystemsPredicate(t *testing.T) {
 		if strings.Contains(out, notWant) {
 			t.Errorf("listServices listed %q (no init_systems/port_relay trigger):\n%s", notWant, out)
 		}
+	}
+}
+
+// --format endpoints prints a box's endpoints (D-CAP-8), one per line sorted by name, with a udp
+// transport suffixed — the definition only, never a host port.
+func TestFormatEndpoints(t *testing.T) {
+	got := formatEndpoints(map[string]spec.Endpoint{
+		"web": {Port: 8080, Transport: "tcp", Protocol: "http"},
+		"rtp": {Port: 47998, Transport: "udp"},
+	})
+	want := []string{"rtp\t47998/udp\t", "web\t8080\thttp"}
+	if len(got) != 2 || got[0] != want[0] || got[1] != want[1] {
+		t.Fatalf("formatEndpoints = %q, want %q", got, want)
+	}
+}
+
+// TestTunnelRows proves the tunnel resolves over the box's endpoints and the deployment's realized
+// publications (D-CAP-8, D-PUB-1): the tunnel scope names an endpoint by its guest port, its row's
+// port is that endpoint's published host port, and an endpoint the deployment does not publish has
+// no host backend, so it gets no row.
+func TestTunnelRows(t *testing.T) {
+	tunnel := &spec.TunnelYAML{Provider: "tailscale", Public: spec.PortScope{Ports: []int{18794, 9000}}}
+	endpoints := map[string]spec.Endpoint{
+		"listener": {Port: 18794},
+		"admin":    {Port: 9000, Protocol: "grpc"},
+	}
+	publication := map[string]spec.PublicationRecord{
+		"listener": {Address: "127.0.0.1", Port: 41234, Mode: "pinned"},
+	}
+	got := tunnelRows("stack-probe", tunnel, endpoints, publication)
+	want := []string{"41234\tpublic\thttp\t-"}
+	if len(got) != 1 || got[0] != want[0] {
+		t.Fatalf("tunnelRows = %q, want %q", got, want)
+	}
+	if rows := tunnelRows("stack-probe", nil, endpoints, publication); rows != nil {
+		t.Fatalf("no tunnel must give no rows, got %q", rows)
+	}
+}
+
+// TestInspectTunnelReportsAnUnloadableDocument: a per-host document that does not load is an error
+// the tunnel view returns, never a silent "no tunnel" (the swallow the previous code had).
+func TestInspectTunnelReportsAnUnloadableDocument(t *testing.T) {
+	prev := loadHostDeployConfig
+	loadHostDeployConfig = func(context.Context, *sdk.Executor) (*deploykit.DeployConfig, error) {
+		return nil, errors.New(`node "stack-probe": pod: field not allowed`)
+	}
+	t.Cleanup(func() { loadHostDeployConfig = prev })
+	err := inspectTunnel(context.Background(), nil, "stack-probe", "", nil)
+	if err == nil || !strings.Contains(err.Error(), "field not allowed") {
+		t.Fatalf("inspectTunnel = %v, want the load error surfaced", err)
 	}
 }

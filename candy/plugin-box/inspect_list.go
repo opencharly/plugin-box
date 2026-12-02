@@ -7,6 +7,7 @@ import (
 	"github.com/opencharly/sdk/rawbody"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/opencharly/sdk"
@@ -100,15 +101,15 @@ func dispatchInspect(hc *hostClient, args []string) error {
 
 	// tunnel/bind_mounts read the DEPLOY OVERLAY (charly.yml), not the build-mode envelope. The
 	// deploy-overlay volume/tunnel state is a pure sdk read (loaderkit.LoadHostDeployConfigViaExecutor,
-	// the cycle-free plugin-side overlay read); the tunnel resolution's published-port set is the
-	// projector-filled box-aggregate view.Ports (deploykit.TunnelConfigFromMetadata resolves off the
-	// overlay Tunnel + that port set, no candy graph), so no host reentry / project reload is needed
+	// the cycle-free plugin-side overlay read); the tunnel resolves over the projector-filled box
+	// endpoints (view.Endpoints) and the deployment's realized publications (D-PUB-1) via
+	// deploykit.TunnelConfigFromMetadata, no candy graph, so no host reentry / project reload is needed
 	// — the former hidden __box-inspect-overlay core command is DELETED (K5 seam-death).
 	switch g.Format {
 	case "bind_mounts":
 		return inspectBindMounts(hc.ctx, hc.exec, g.Box, g.Instance)
 	case "tunnel":
-		return inspectTunnel(hc.ctx, hc.exec, g.Box, g.Instance, view.Ports)
+		return inspectTunnel(hc.ctx, hc.exec, g.Box, g.Instance, view.Endpoints)
 	}
 
 	if g.Format == "" {
@@ -142,27 +143,52 @@ func inspectBindMounts(ctx context.Context, ex *sdk.Executor, box, instance stri
 }
 
 // inspectTunnel prints the DEPLOY-OVERLAY (charly.yml) tunnel config for a box. The tunnel resolves
-// off the deploy overlay's Tunnel spec + the box-aggregate published-port set (boxPorts, the
-// projector-filled view.Ports) via deploykit.TunnelConfigFromMetadata (a BoxMetadata built from the
-// overlay's Tunnel + that port set). Ported byte-identically from the former core InspectOverlayCmd.
-func inspectTunnel(ctx context.Context, ex *sdk.Executor, box, instance string, boxPorts []string) error {
-	dc, derr := loaderkit.LoadHostDeployConfigViaExecutor(ctx, ex)
-	if derr != nil || dc == nil {
+// off the deploy overlay's Tunnel spec, the box's endpoints (the projector-filled view.Endpoints) and
+// the deployment's realized publications (D-PUB-1), via deploykit.TunnelConfigFromMetadata: each
+// tunnel scope port names a guest endpoint port, and its backend is that endpoint's published host
+// port.
+// loadHostDeployConfig reads the per-host deploy document; a var so a test can stand in a document
+// that does not load.
+var loadHostDeployConfig = loaderkit.LoadHostDeployConfigViaExecutor
+
+func inspectTunnel(ctx context.Context, ex *sdk.Executor, box, instance string, endpoints map[string]spec.Endpoint) error {
+	dc, derr := loadHostDeployConfig(ctx, ex)
+	if derr != nil {
+		// A per-host document that does not load is an error to report, never "no tunnel":
+		// swallowing it printed nothing for a deployment that HAS a tunnel (opencharly/sdk#691's class).
+		return fmt.Errorf("inspect tunnel: reading the deploy config: %w", derr)
+	}
+	if dc == nil {
 		return nil
 	}
 	overlay, ok := dc.Lookup(box, instance)
-	if !ok || overlay.Tunnel == nil {
+	if !ok {
 		return nil
 	}
-	tc := deploykit.TunnelConfigFromMetadata(&spec.BoxMetadata{
-		Box:    box,
-		Tunnel: overlay.Tunnel,
-		Port:   boxPorts,
-	})
-	if tc == nil || len(tc.Ports) == 0 {
+	rows := tunnelRows(box, overlay.Tunnel, endpoints, overlay.Publication)
+	if len(rows) == 0 {
 		return nil
 	}
 	fmt.Println("PORT\tACCESS\tPROTOCOL\tHOSTNAME")
+	for _, r := range rows {
+		fmt.Println(r)
+	}
+	return nil
+}
+
+// tunnelRows renders a deployment's tunnel over the box's endpoints (D-CAP-8) and the deployment's
+// realized publications (D-PUB-1): one `<published host port>\t<public|private>\t<protocol>\t<hostname>`
+// row per endpoint the tunnel scope names by its guest port AND the deployment publishes. An
+// unpublished endpoint has no host backend, so it gets no row.
+func tunnelRows(box string, tunnel *spec.TunnelYAML, endpoints map[string]spec.Endpoint, publication map[string]spec.PublicationRecord) []string {
+	if tunnel == nil {
+		return nil
+	}
+	tc := deploykit.TunnelConfigFromMetadata(&spec.BoxMetadata{Box: box, Tunnel: tunnel, Endpoint: endpoints}, publication)
+	if tc == nil {
+		return nil
+	}
+	rows := make([]string, 0, len(tc.Ports))
 	for _, tp := range tc.Ports {
 		access := "private"
 		if tp.Public {
@@ -172,9 +198,9 @@ func inspectTunnel(ctx context.Context, ex *sdk.Executor, box, instance string, 
 		if hostname == "" {
 			hostname = "-"
 		}
-		fmt.Printf("%d\t%s\t%s\t%s\n", tp.Port, access, tp.Protocol, hostname)
+		rows = append(rows, fmt.Sprintf("%d\t%s\t%s\t%s", tp.Port, access, tp.Protocol, hostname))
 	}
-	return nil
+	return rows
 }
 
 // printInspectFormat renders a single --format field from the resolved box view. Scalar fields print
@@ -221,9 +247,9 @@ func printInspectFormat(view spec.ResolvedBoxView, format string) error {
 		fmt.Println(resolveStatus(view.Status))
 	case "info":
 		fmt.Println(view.Info)
-	case "ports":
-		for _, p := range view.Ports {
-			fmt.Println(p)
+	case "endpoints":
+		for _, line := range formatEndpoints(view.Endpoints) {
+			fmt.Println(line)
 		}
 	case "volumes":
 		for _, vol := range view.Volumes {
@@ -450,4 +476,25 @@ func printImageTags(tags []spec.TagInfo, boxFilter string) error {
 		}
 	}
 	return nil
+}
+
+// formatEndpoints renders a box's endpoints (D-CAP-8) one per line, sorted by name:
+// `<name>\t<guest port>[/udp]\t<protocol>`. The box's definition only; where a deployment publishes
+// them is `charly status`'s.
+func formatEndpoints(endpoints map[string]spec.Endpoint) []string {
+	names := make([]string, 0, len(endpoints))
+	for n := range endpoints {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	out := make([]string, 0, len(names))
+	for _, n := range names {
+		ep := endpoints[n]
+		port := strconv.Itoa(int(ep.Port))
+		if ep.Transport == "udp" {
+			port += "/udp"
+		}
+		out = append(out, n+"\t"+port+"\t"+ep.Protocol)
+	}
+	return out
 }
