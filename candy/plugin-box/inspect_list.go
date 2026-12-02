@@ -149,22 +149,42 @@ func inspectBindMounts(ctx context.Context, ex *sdk.Executor, box, instance stri
 // port.
 func inspectTunnel(ctx context.Context, ex *sdk.Executor, box, instance string, endpoints map[string]spec.Endpoint) error {
 	dc, derr := loaderkit.LoadHostDeployConfigViaExecutor(ctx, ex)
-	if derr != nil || dc == nil {
+	if derr != nil {
+		// A per-host document that does not load is an error to report, never "no tunnel":
+		// swallowing it printed nothing for a deployment that HAS a tunnel (opencharly/sdk#691's class).
+		return fmt.Errorf("inspect tunnel: reading the deploy config: %w", derr)
+	}
+	if dc == nil {
 		return nil
 	}
 	overlay, ok := dc.Lookup(box, instance)
-	if !ok || overlay.Tunnel == nil {
+	if !ok {
 		return nil
 	}
-	tc := deploykit.TunnelConfigFromMetadata(&spec.BoxMetadata{
-		Box:      box,
-		Tunnel:   overlay.Tunnel,
-		Endpoint: endpoints,
-	}, overlay.Publication)
-	if tc == nil || len(tc.Ports) == 0 {
+	rows := tunnelRows(box, overlay.Tunnel, endpoints, overlay.Publication)
+	if len(rows) == 0 {
 		return nil
 	}
 	fmt.Println("PORT\tACCESS\tPROTOCOL\tHOSTNAME")
+	for _, r := range rows {
+		fmt.Println(r)
+	}
+	return nil
+}
+
+// tunnelRows renders a deployment's tunnel over the box's endpoints (D-CAP-8) and the deployment's
+// realized publications (D-PUB-1): one `<published host port>\t<public|private>\t<protocol>\t<hostname>`
+// row per endpoint the tunnel scope names by its guest port AND the deployment publishes. An
+// unpublished endpoint has no host backend, so it gets no row.
+func tunnelRows(box string, tunnel *spec.TunnelYAML, endpoints map[string]spec.Endpoint, publication map[string]spec.PublicationRecord) []string {
+	if tunnel == nil {
+		return nil
+	}
+	tc := deploykit.TunnelConfigFromMetadata(&spec.BoxMetadata{Box: box, Tunnel: tunnel, Endpoint: endpoints}, publication)
+	if tc == nil {
+		return nil
+	}
+	rows := make([]string, 0, len(tc.Ports))
 	for _, tp := range tc.Ports {
 		access := "private"
 		if tp.Public {
@@ -174,9 +194,9 @@ func inspectTunnel(ctx context.Context, ex *sdk.Executor, box, instance string, 
 		if hostname == "" {
 			hostname = "-"
 		}
-		fmt.Printf("%d\t%s\t%s\t%s\n", tp.Port, access, tp.Protocol, hostname)
+		rows = append(rows, fmt.Sprintf("%d\t%s\t%s\t%s", tp.Port, access, tp.Protocol, hostname))
 	}
-	return nil
+	return rows
 }
 
 // printInspectFormat renders a single --format field from the resolved box view. Scalar fields print

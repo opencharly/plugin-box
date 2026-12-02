@@ -302,3 +302,26 @@ func TestFormatEndpoints(t *testing.T) {
 		t.Fatalf("formatEndpoints = %q, want %q", got, want)
 	}
 }
+
+// TestTunnelRows proves the tunnel resolves over the box's endpoints and the deployment's realized
+// publications (D-CAP-8, D-PUB-1): the tunnel scope names an endpoint by its guest port, its row's
+// port is that endpoint's published host port, and an endpoint the deployment does not publish has
+// no host backend, so it gets no row.
+func TestTunnelRows(t *testing.T) {
+	tunnel := &spec.TunnelYAML{Provider: "tailscale", Public: spec.PortScope{Ports: []int{18794, 9000}}}
+	endpoints := map[string]spec.Endpoint{
+		"listener": {Port: 18794},
+		"admin":    {Port: 9000, Protocol: "grpc"},
+	}
+	publication := map[string]spec.PublicationRecord{
+		"listener": {Address: "127.0.0.1", Port: 41234, Mode: "pinned"},
+	}
+	got := tunnelRows("stack-probe", tunnel, endpoints, publication)
+	want := []string{"41234\tpublic\thttp\t-"}
+	if len(got) != 1 || got[0] != want[0] {
+		t.Fatalf("tunnelRows = %q, want %q", got, want)
+	}
+	if rows := tunnelRows("stack-probe", nil, endpoints, publication); rows != nil {
+		t.Fatalf("no tunnel must give no rows, got %q", rows)
+	}
+}
