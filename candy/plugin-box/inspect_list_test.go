@@ -145,7 +145,7 @@ func TestInspectGrammar_Parse(t *testing.T) {
 		t.Fatalf("parse: %v", err)
 	}
 	if g.Box != "fedora" || g.Format != "endpoints" || g.Instance != "dev" || !g.IncludeDisabled {
-		t.Errorf("parsed grammar = %+v, want fedora/ports/dev/true", g)
+		t.Errorf("parsed grammar = %+v, want fedora/endpoints/dev/true", g)
 	}
 }
 
