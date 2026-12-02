@@ -26,8 +26,9 @@ Displays the fully resolved configuration of an image as JSON. Shows base image,
 # Inspect full image configuration
 charly box inspect fedora
 
-# Get specific field
-charly box inspect jupyter --format ports
+# Get specific field: the box's endpoints (name, guest port, protocol); where a
+# deployment publishes them is `charly status`'s
+charly box inspect jupyter --format endpoints
 
 # Get the base image
 charly box inspect sway-browser-vnc --format base

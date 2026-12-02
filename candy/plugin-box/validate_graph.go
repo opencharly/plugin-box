@@ -216,18 +216,18 @@ func validatePortRelay(vc *vctx, e *vErr) {
 			portSet[port] = true
 		}
 		v := vc.views[name]
-		if len(v.Ports) > 0 {
+		if len(v.Endpoints) > 0 {
 			candyPorts := make(map[int]bool)
-			for _, p := range v.Ports {
-				candyPorts[int(p)] = true
+			for _, ep := range v.Endpoints {
+				candyPorts[int(ep.Port)] = true
 			}
 			for _, port := range m.PortRelayPorts {
 				if !candyPorts[port] {
-					e.Add("candy %q port_relay: port %d is not declared in the candy's ports", name, port)
+					e.Add("candy %q port_relay: port %d is not the port of an endpoint the candy provides", name, port)
 				}
 			}
 		} else {
-			e.Add("candy %q port_relay: candy has no ports declared", name)
+			e.Add("candy %q port_relay: candy provides no endpoint (provide: {endpoint: …})", name)
 		}
 	}
 
@@ -332,8 +332,8 @@ func validateDataCandies(vc *vctx, e *vErr) {
 				if len(rawbody.Decode[spec.CandyService](m.Service, "service")) > 0 {
 					e.Add("box %s: data_image includes candy %s which has service: declarations", imgName, candyName)
 				}
-				if len(vc.views[candyName].Ports) > 0 {
-					e.Add("box %s: data_image includes candy %s which has port declarations", imgName, candyName)
+				if len(vc.views[candyName].Endpoints) > 0 {
+					e.Add("box %s: data_image includes candy %s which provides endpoints", imgName, candyName)
 				}
 				if len(m.PortRelayPorts) > 0 {
 					e.Add("box %s: data_image includes candy %s which has port_relay declarations", imgName, candyName)

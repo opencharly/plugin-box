@@ -64,7 +64,7 @@ func TestInspectDefaultJSON_SnakeCaseCanonical(t *testing.T) {
 		BuilderCapabilities: []string{"pixi"},
 		Network:             "charly",
 		FullTag:             "ghcr.io/opencharly/charly-fedora:v1",
-		Ports:               []string{"8080:8080"},
+		Endpoints:           map[string]spec.Endpoint{"web": {Port: 8080, Transport: "tcp", Protocol: "http"}},
 		Volumes:             []spec.ResolvedVolumeMount{{VolumeName: "charly-fedora-data", ContainerPath: "/home/user/data"}},
 		Aliases:             rawbody.Encode([]spec.ResolvedCandyAlias{{Name: "rg", Command: "ripgrep"}}, "aliases"),
 		Engine:              "podman",
@@ -107,9 +107,13 @@ func TestInspectDefaultJSON_SnakeCaseCanonical(t *testing.T) {
   ],
   "network": "charly",
   "full_tag": "ghcr.io/opencharly/charly-fedora:v1",
-  "ports": [
-    "8080:8080"
-  ],
+  "endpoints": {
+    "web": {
+      "port": 8080,
+      "transport": "tcp",
+      "protocol": "http"
+    }
+  },
   "volumes": [
     {
       "volume_name": "charly-fedora-data",
@@ -133,10 +137,10 @@ func TestInspectDefaultJSON_SnakeCaseCanonical(t *testing.T) {
 // --include-disabled flags (the surface formerly on the core InspectCmd).
 func TestInspectGrammar_Parse(t *testing.T) {
 	var g inspectGrammar
-	if _, err := parseLeaf("inspect", &g, []string{"fedora", "--format", "ports", "-i", "dev", "--include-disabled"}); err != nil {
+	if _, err := parseLeaf("inspect", &g, []string{"fedora", "--format", "endpoints", "-i", "dev", "--include-disabled"}); err != nil {
 		t.Fatalf("parse: %v", err)
 	}
-	if g.Box != "fedora" || g.Format != "ports" || g.Instance != "dev" || !g.IncludeDisabled {
+	if g.Box != "fedora" || g.Format != "endpoints" || g.Instance != "dev" || !g.IncludeDisabled {
 		t.Errorf("parsed grammar = %+v, want fedora/ports/dev/true", g)
 	}
 }
@@ -153,7 +157,7 @@ func TestPrintInspectFormat_Coverage(t *testing.T) {
 		Distro:              []string{"fedora"},
 		Platforms:           []string{"linux/amd64"},
 		Candy:               []string{"ripgrep"},
-		Ports:               []string{"80:80"},
+		Endpoints:           map[string]spec.Endpoint{"web": {Port: 80, Transport: "tcp"}},
 		Volumes:             []spec.ResolvedVolumeMount{{VolumeName: "vn", ContainerPath: "/p"}},
 		Aliases:             rawbody.Encode([]spec.ResolvedCandyAlias{{Name: "a", Command: "c"}}, "aliases"),
 		// Engine intentionally empty → the "(global default)" fallback path.
@@ -161,7 +165,7 @@ func TestPrintInspectFormat_Coverage(t *testing.T) {
 	for _, f := range []string{
 		"tag", "base", "builder", "builds", "build", "distro", "pkg", "registry",
 		"platforms", "candy", "network", "status", "info",
-		"ports", "volumes", "aliases", "engine",
+		"endpoints", "volumes", "aliases", "engine",
 	} {
 		if err := printInspectFormat(view, f); err != nil {
 			t.Errorf("printInspectFormat(%q) errored: %v", f, err)
@@ -283,5 +287,18 @@ func TestListServices_InitSystemsPredicate(t *testing.T) {
 		if strings.Contains(out, notWant) {
 			t.Errorf("listServices listed %q (no init_systems/port_relay trigger):\n%s", notWant, out)
 		}
+	}
+}
+
+// --format endpoints prints a box's endpoints (D-CAP-8), one per line sorted by name, with a udp
+// transport suffixed — the definition only, never a host port.
+func TestFormatEndpoints(t *testing.T) {
+	got := formatEndpoints(map[string]spec.Endpoint{
+		"web": {Port: 8080, Transport: "tcp", Protocol: "http"},
+		"rtp": {Port: 47998, Transport: "udp"},
+	})
+	want := []string{"rtp\t47998/udp\t", "web\t8080\thttp"}
+	if len(got) != 2 || got[0] != want[0] || got[1] != want[1] {
+		t.Fatalf("formatEndpoints = %q, want %q", got, want)
 	}
 }
