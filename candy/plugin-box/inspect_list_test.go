@@ -2,7 +2,9 @@ package box
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"github.com/opencharly/sdk/rawbody"
 	"io"
 	"os"
@@ -10,6 +12,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/opencharly/sdk"
+	"github.com/opencharly/sdk/deploykit"
 	"github.com/opencharly/spec/spec"
 )
 
@@ -323,5 +327,19 @@ func TestTunnelRows(t *testing.T) {
 	}
 	if rows := tunnelRows("stack-probe", nil, endpoints, publication); rows != nil {
 		t.Fatalf("no tunnel must give no rows, got %q", rows)
+	}
+}
+
+// TestInspectTunnelReportsAnUnloadableDocument: a per-host document that does not load is an error
+// the tunnel view returns, never a silent "no tunnel" (the swallow the previous code had).
+func TestInspectTunnelReportsAnUnloadableDocument(t *testing.T) {
+	prev := loadHostDeployConfig
+	loadHostDeployConfig = func(context.Context, *sdk.Executor) (*deploykit.DeployConfig, error) {
+		return nil, errors.New(`node "stack-probe": pod: field not allowed`)
+	}
+	t.Cleanup(func() { loadHostDeployConfig = prev })
+	err := inspectTunnel(context.Background(), nil, "stack-probe", "", nil)
+	if err == nil || !strings.Contains(err.Error(), "field not allowed") {
+		t.Fatalf("inspectTunnel = %v, want the load error surfaced", err)
 	}
 }

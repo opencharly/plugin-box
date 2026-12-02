@@ -147,8 +147,12 @@ func inspectBindMounts(ctx context.Context, ex *sdk.Executor, box, instance stri
 // the deployment's realized publications (D-PUB-1), via deploykit.TunnelConfigFromMetadata: each
 // tunnel scope port names a guest endpoint port, and its backend is that endpoint's published host
 // port.
+// loadHostDeployConfig reads the per-host deploy document; a var so a test can stand in a document
+// that does not load.
+var loadHostDeployConfig = loaderkit.LoadHostDeployConfigViaExecutor
+
 func inspectTunnel(ctx context.Context, ex *sdk.Executor, box, instance string, endpoints map[string]spec.Endpoint) error {
-	dc, derr := loaderkit.LoadHostDeployConfigViaExecutor(ctx, ex)
+	dc, derr := loadHostDeployConfig(ctx, ex)
 	if derr != nil {
 		// A per-host document that does not load is an error to report, never "no tunnel":
 		// swallowing it printed nothing for a deployment that HAS a tunnel (opencharly/sdk#691's class).
