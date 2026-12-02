@@ -36,7 +36,7 @@ func captureStderr(t *testing.T, fn func()) string {
 func TestEmitVerdictPrintsWarnings(t *testing.T) {
 	diags := spec.Diagnostics{Items: []spec.Diagnostic{
 		{Severity: "warning", Message: `candy "sway-desktop" resolved to multiple versions`},
-		{Severity: "warning", Message: `local candy "punktfunk" shadows a pinned ref`},
+		{Severity: "warning", Message: `local candy "widget" shadows a pinned ref`},
 	}}
 	var err error
 	out := captureStderr(t, func() {
@@ -47,7 +47,7 @@ func TestEmitVerdictPrintsWarnings(t *testing.T) {
 	}
 	for _, want := range []string{
 		`candy "sway-desktop" resolved to multiple versions`,
-		`local candy "punktfunk" shadows a pinned ref`,
+		`local candy "widget" shadows a pinned ref`,
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("warning not printed: %q\nstderr was:\n%s", want, out)

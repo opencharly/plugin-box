@@ -16,8 +16,8 @@ const reconcileFixture = `demo:
     candy:
         version: 2026.243.1632
         description: >-
-            Sole proof of the punktfunk CONTAINER venue and of the punktfunk check verb
-            against a live host. Builds punktfunk-host on cachyos, deploys it with a headless
+            Sole proof of the streamer CONTAINER venue and of the streamer check verb
+            against a live host. Builds streamer-host on cachyos, deploys it with a headless
             sway compositor, and runs the candy's baked package/key/host.env/wrapper checks
             plus the verb's own health, status, compositors and clients probes.
 
@@ -86,7 +86,7 @@ func TestYAMLRoundTripReflowsAuthoredProse(t *testing.T) {
 	}
 	// Demonstrate the specific damage: the authored line breaks inside the block scalar are
 	// not reproduced, so unrelated prose lines show up in the diff.
-	if strings.Contains(string(out), "against a live host. Builds punktfunk-host on cachyos, deploys it with a headless\n") {
+	if strings.Contains(string(out), "against a live host. Builds streamer-host on cachyos, deploys it with a headless\n") {
 		t.Error("expected the round trip to reflow the folded scalar; it did not — re-check the hazard")
 	}
 	t.Logf("round trip rewrote the document: %d bytes -> %d bytes", len(reconcileFixture), len(out))
