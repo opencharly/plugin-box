@@ -84,53 +84,9 @@ func TestBoxBaseFromXOR_RejectsConflict(t *testing.T) {
 	}
 }
 
-// TestValidateBuildTunables calls validateBuildTunables directly (defaults + per-box
-// jobs/stage_parallelism/cache/keep_* range checks — raw config a projection does not carry).
-func TestValidateBuildTunables(t *testing.T) {
-	cases := []struct {
-		name    string
-		ic      spec.BoxConfig
-		wantErr string // substring; "" = expect no error
-	}{
-		{"all unset is valid", spec.BoxConfig{}, ""},
-		{"valid full set", spec.BoxConfig{Jobs: new(4), StageParallelism: new(0), StageParallelismCap: new(8), Cache: "image", ContextIgnore: []string{"image", ".check"}}, ""},
-		{"jobs zero rejected", spec.BoxConfig{Jobs: new(0)}, "jobs must be >= 1"},
-		{"jobs negative rejected", spec.BoxConfig{Jobs: new(-2)}, "jobs must be >= 1"},
-		{"stage_parallelism negative rejected", spec.BoxConfig{StageParallelism: new(-1)}, "stage_parallelism must be >= 0"},
-		{"stage_parallelism zero allowed (auto)", spec.BoxConfig{StageParallelism: new(0)}, ""},
-		{"stage_parallelism_cap zero rejected", spec.BoxConfig{StageParallelismCap: new(0)}, "stage_parallelism_cap must be >= 1"},
-		{"bad cache mode rejected", spec.BoxConfig{Cache: "bogus"}, "cache must be one of"},
-		{"cache none allowed", spec.BoxConfig{Cache: "none"}, ""},
-		{"empty context_ignore entry rejected", spec.BoxConfig{ContextIgnore: []string{"image", "  "}}, "context_ignore[1] must not be empty"},
-		{"keep_images zero allowed (disabled)", spec.BoxConfig{KeepImages: new(0)}, ""},
-		{"keep_images negative rejected", spec.BoxConfig{KeepImages: new(-1)}, "keep_images must be >= 0"},
-		{"keep_check_runs valid", spec.BoxConfig{KeepCheckRuns: new(10)}, ""},
-		{"keep_check_runs negative rejected", spec.BoxConfig{KeepCheckRuns: new(-3)}, "keep_check_runs must be >= 0"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			cfg := &spec.Config{Defaults: tc.ic, Box: boxMapOf(map[string]spec.BoxConfig{})}
-			errs := &spec.ValidationError{}
-			validateBuildTunables(cfg, errs)
-			if tc.wantErr == "" {
-				if errs.HasErrors() {
-					t.Errorf("expected no error, got: %v", errs.Errors)
-				}
-				return
-			}
-			if !errs.HasErrors() {
-				t.Fatalf("expected error containing %q, got none", tc.wantErr)
-			}
-			if !strings.Contains(strings.Join(errs.Errors, "\n"), tc.wantErr) {
-				t.Errorf("expected error containing %q, got: %v", tc.wantErr, errs.Errors)
-			}
-		})
-	}
-}
-
 // TestValidateBuildAndDistro_InvalidPkg. A build format not in the vocabulary.
 func TestValidateBuildAndDistro_InvalidPkg(t *testing.T) {
-	cfg := &spec.Config{Defaults: spec.BoxConfig{Build: []string{"invalid"}}, Box: boxMapOf(map[string]spec.BoxConfig{})}
+	cfg := &spec.Config{Box: boxMapOf(map[string]spec.BoxConfig{"app": {Build: []string{"invalid"}}})}
 	errs := &spec.ValidationError{}
 	validateBuildAndDistro(cfg, testDistroConfig(), errs)
 	if !errs.HasErrors() || !strings.Contains(errs.Error(), "is not valid") {
@@ -140,7 +96,7 @@ func TestValidateBuildAndDistro_InvalidPkg(t *testing.T) {
 
 // TestValidateBuildAndDistro_InvalidPkgValue.
 func TestValidateBuildAndDistro_InvalidPkgValue(t *testing.T) {
-	cfg := &spec.Config{Defaults: spec.BoxConfig{Build: []string{"zypper"}}, Box: boxMapOf(map[string]spec.BoxConfig{})}
+	cfg := &spec.Config{Box: boxMapOf(map[string]spec.BoxConfig{"app": {Build: []string{"zypper"}}})}
 	errs := &spec.ValidationError{}
 	validateBuildAndDistro(cfg, testDistroConfig(), errs)
 	if !errs.HasErrors() || !strings.Contains(errs.Error(), "is not valid") {
@@ -150,7 +106,7 @@ func TestValidateBuildAndDistro_InvalidPkgValue(t *testing.T) {
 
 // TestValidateBuildAndDistro_PacValid. `pac` is a valid vocabulary format.
 func TestValidateBuildAndDistro_PacValid(t *testing.T) {
-	cfg := &spec.Config{Defaults: spec.BoxConfig{Build: []string{"pac"}}, Box: boxMapOf(map[string]spec.BoxConfig{})}
+	cfg := &spec.Config{Box: boxMapOf(map[string]spec.BoxConfig{"app": {Build: []string{"pac"}}})}
 	errs := &spec.ValidationError{}
 	validateBuildAndDistro(cfg, testDistroConfig(), errs)
 	if errs.HasErrors() {
@@ -161,7 +117,6 @@ func TestValidateBuildAndDistro_PacValid(t *testing.T) {
 // TestValidateBuilderRefs_SelfBuilder. A per-image builder referencing self.
 func TestValidateBuilderRefs_SelfBuilder(t *testing.T) {
 	cfg := &spec.Config{
-		Defaults: spec.BoxConfig{Build: []string{"rpm"}},
 		Box: boxMapOf(map[string]spec.BoxConfig{
 			"myimg": {Candy: []string{"pixi"}, Builder: spec.BuilderMap{"pixi": "myimg"}},
 		}),
@@ -173,26 +128,9 @@ func TestValidateBuilderRefs_SelfBuilder(t *testing.T) {
 	}
 }
 
-// TestValidateBuilderRefs_InheritedSelfNotError. A builder image inheriting defaults.builder that
-// points to itself is NOT an error.
-func TestValidateBuilderRefs_InheritedSelfNotError(t *testing.T) {
-	cfg := &spec.Config{
-		Defaults: spec.BoxConfig{Build: []string{"rpm"}, Builder: spec.BuilderMap{"pixi": "builder", "npm": "builder"}},
-		Box: boxMapOf(map[string]spec.BoxConfig{
-			"builder": {Candy: []string{"pixi"}},
-		}),
-	}
-	errs := &spec.ValidationError{}
-	validateBuilderRefs(cfg, testBuilderCfg(), errs)
-	if errs.HasErrors() {
-		t.Errorf("inherited self-builder should not error, got: %v", errs.Errors)
-	}
-}
-
 // TestValidateBuilderRefs_PerImageNotFound.
 func TestValidateBuilderRefs_PerImageNotFound(t *testing.T) {
 	cfg := &spec.Config{
-		Defaults: spec.BoxConfig{Build: []string{"rpm"}},
 		Box: boxMapOf(map[string]spec.BoxConfig{
 			"app": {Candy: []string{"pixi"}, Builder: spec.BuilderMap{"pixi": "nonexistent"}},
 		}),

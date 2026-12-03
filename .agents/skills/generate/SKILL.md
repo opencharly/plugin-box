@@ -94,10 +94,10 @@ error. The distinction that matters is *resolved but unrenderable* versus *nothi
 
 Two authoring consequences:
 
-- **A box inherits `defaults.build:` when it declares no `build:`.** A box on an Alpine base
-  with no `build:` took `[rpm]`, so the cascade resolved its packages correctly and then had
-  no rpm template in the alpine distro to render them with. Declare `build:` on any box whose
-  base is not the project default's family.
+- **Declare `build:` on any box whose base is not the family its packages are written for.**
+  A box on an Alpine base that took `[rpm]` (from the project-level `defaults.build:` that has
+  since been retired) had its packages resolved correctly by the cascade and then no rpm
+  template in the alpine distro to render them with.
 - **Check a template function against `buildkit.TemplateFuncs` before using it.** The set is
   twelve: `anyRepoHasURL`, `cacheMounts`, `cacheMountsAuto`, `cacheMountsOwned`,
   `default`, `hasSuffix`, `join`, `printf`, `quote`, `replace`, `shquote`, `splitFirst`.

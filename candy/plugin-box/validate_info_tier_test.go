@@ -35,8 +35,8 @@ func TestValidateVerdictDoesNotFailOnInfoTier(t *testing.T) {
 	origOut, origErr := os.Stdout, os.Stderr
 	os.Stdout, os.Stderr = outW, errW
 	verr := emitVerdict(diags, validateSummary{Candies: 1})
-	outW.Close()
-	errW.Close()
+	_ = outW.Close()
+	_ = errW.Close()
 	os.Stdout, os.Stderr = origOut, origErr
 
 	var stdout, stderr bytes.Buffer

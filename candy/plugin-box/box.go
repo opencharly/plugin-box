@@ -13,7 +13,6 @@ import (
 	"github.com/opencharly/sdk"
 	"github.com/opencharly/sdk/buildkit"
 	"github.com/opencharly/sdk/kit"
-	"github.com/opencharly/sdk/loaderkit"
 	"github.com/opencharly/spec/spec"
 )
 
@@ -225,30 +224,45 @@ func dispatchPull(hc *hostClient, args []string) error {
 // --- box build ---
 
 // buildGrammar is the `charly box build [boxes…] [flags]` CLI surface — the former static core
-// build leaf (P8b relocated its Run body into dispatchBuild): same positional, same nine flags
-// (including the three env-var-backed tunables). Kong resolves the env bindings in-plugin at parse
-// time and dispatchBuild threads the resolved values into the spec.BuildRequest it invokes
-// build:box with.
+// build leaf (P8b relocated its Run body into dispatchBuild): same positional, same nine flags.
+// Kong resolves the env bindings in-plugin at parse time and dispatchBuild threads the resolved
+// values into the spec.BuildRequest it invokes build:box with.
 //
-// ONE flag's SPELLING changed, deliberately: the inner-concurrency flag is `--stage-parallelism` /
-// `CHARLY_STAGE_PARALLELISM`, not `--podman-jobs` / `CHARLY_PODMAN_JOBS`. The CONTRACT renamed that
-// knob `podman_jobs` → `stage_parallelism` (spec/schema/buildwire.cue, sdk/buildkit.
-// ResolveStageParallelism) and the builder is BuildKit — the value drives the daemon's
-// `[worker.oci] max-parallelism`, not `podman build --jobs N` — so the retired driver's name was the
-// one false word left on the surface (the flag's own help read "Stages per podman build"). The
-// published build skill, the generated docs recipe and the contract all name the contract's
-// spelling, and a command that fails AT THE FLAG is the defect (opencharly/plugin-box#65).
+// The two concurrency flags are the per-build overrides of the local document's build section
+// (DESIGN D-STORE-15, spec/schema/buildwire.cue): `--concurrency` overrides
+// `section.build.concurrency` (how many boxes build at once) and `--action-concurrency` /
+// `CHARLY_ACTION_CONCURRENCY` overrides `section.build.action_concurrency` (how many IR actions of
+// ONE build run at once, sdk/buildkit.ResolveActionConcurrency). 0 leaves the section — and, where
+// it sets nothing, the build plugin's own default — in charge.
 type buildGrammar struct {
-	Boxes            []string `arg:"" optional:"" help:"Boxes to build (default: all enabled; the sentinel 'all' is equivalent). Supports remote refs (github.com/org/repo/box[@version])"`
-	Push             bool     `name:"push" help:"Push to registry after building"`
-	Tag              string   `name:"tag" help:"Override tag (default: CalVer)"`
-	Platform         string   `name:"platform" help:"Target platform (default: host platform)"`
-	Cache            string   `name:"cache" help:"Build cache type: registry, image, gha, none (default: auto)" env:"CHARLY_BUILD_CACHE"`
-	NoCache          bool     `name:"no-cache" help:"Disable build cache entirely"`
-	Jobs             int      `name:"jobs" help:"Max concurrent image builds per DAG level (0=auto: defaults.jobs, else 4)" env:"CHARLY_BUILD_JOBS"`
-	StageParallelism int      `name:"stage-parallelism" help:"Stages per build (0=auto: min(NCPU, defaults.stage_parallelism_cap))" env:"CHARLY_STAGE_PARALLELISM"`
-	IncludeDisabled  bool     `name:"include-disabled" help:"Build boxes with enabled: false in charly.yml (does not modify the file). Use for one-off operational rebuilds without flipping authored config."`
-	DevLocalPkg      bool     `name:"dev-local-pkg" help:"Build localpkg candies (the charly toolchain) from LOCAL in-development source instead of downloading the published release. Set automatically for disposable check-bed image builds so a bed tests in-development code; never on a production box build."`
+	Boxes             []string `arg:"" optional:"" help:"Boxes to build (default: all enabled; the sentinel 'all' is equivalent). Supports remote refs (github.com/org/repo/box[@version])"`
+	Push              bool     `name:"push" help:"Push to registry after building"`
+	Tag               string   `name:"tag" help:"Override tag (default: CalVer)"`
+	Platform          string   `name:"platform" help:"Target platform (default: host platform)"`
+	Cache             string   `name:"cache" help:"Build cache type: registry, image, gha, none (default: auto)" env:"CHARLY_BUILD_CACHE"`
+	NoCache           bool     `name:"no-cache" help:"Disable build cache entirely"`
+	Concurrency       int      `name:"concurrency" help:"Boxes built at once per DAG level (0: the local document's section.build.concurrency, else the build plugin's default)"`
+	ActionConcurrency int      `name:"action-concurrency" help:"IR actions of one build run at once (0: section.build.action_concurrency, else auto = min(NCPU, action_concurrency_limit))" env:"CHARLY_ACTION_CONCURRENCY"`
+	IncludeDisabled   bool     `name:"include-disabled" help:"Build boxes with enabled: false in charly.yml (does not modify the file). Use for one-off operational rebuilds without flipping authored config."`
+	DevLocalPkg       bool     `name:"dev-local-pkg" help:"Build localpkg candies (the charly toolchain) from LOCAL in-development source instead of downloading the published release. Set automatically for disposable check-bed image builds so a bed tests in-development code; never on a production box build."`
+}
+
+// request threads the parsed grammar into the spec.BuildRequest dispatchBuild invokes build:box
+// with — every flag, the two concurrency overrides included.
+func (g buildGrammar) request(boxes []string, tag, dir string) spec.BuildRequest {
+	return spec.BuildRequest{
+		Boxes:             boxes,
+		Tag:               tag,
+		Dir:               dir,
+		IncludeDisabled:   g.IncludeDisabled,
+		DevLocalPkg:       g.DevLocalPkg,
+		Push:              g.Push,
+		Platform:          g.Platform,
+		Cache:             g.Cache,
+		NoCache:           g.NoCache,
+		Concurrency:       g.Concurrency,
+		ActionConcurrency: g.ActionConcurrency,
+	}
 }
 
 // dispatchBuild runs the `charly box build` body IN-PLUGIN (P8b — the former hidden core
@@ -258,9 +272,8 @@ type buildGrammar struct {
 // flock → InvokeProvider(build:box) (the compiled-in candy/plugin-build podman DRIVE) → post-build
 // retention prune (skipped for --push). The host-coupled remainder a sdk-only candy cannot do — the
 // remote-ref clone/cache (EnsureRepoDownloaded, K1) — is reached over the thin HostBuild seam
-// (remote-image-resolve); keep_images resolves PLUGIN-SIDE via loaderkit.ResolveRetentionDefaultsViaExecutor
-// (K-wave 2 cone R6 — the former retention-defaults seam is DELETED). Byte-equivalent to the
-// former BuildCmd.Run.
+// (remote-image-resolve); the image retention the prune keeps is the local document's
+// `section.operations.retention` (kit.LocalRetention, DESIGN D-STORE-16).
 func dispatchBuild(hc *hostClient, args []string) error {
 	var g buildGrammar
 	if done, err := parseLeaf("build", &g, args); err != nil || done {
@@ -281,26 +294,14 @@ func dispatchBuild(hc *hostClient, args []string) error {
 		tag = buildkit.ComputeCalVer()
 	}
 
-	req := spec.BuildRequest{
-		Boxes:            boxes,
-		Tag:              tag,
-		Dir:              dir,
-		IncludeDisabled:  g.IncludeDisabled,
-		DevLocalPkg:      g.DevLocalPkg,
-		Push:             g.Push,
-		Platform:         g.Platform,
-		Cache:            g.Cache,
-		NoCache:          g.NoCache,
-		Jobs:             g.Jobs,
-		StageParallelism: g.StageParallelism,
-	}
+	req := g.request(boxes, tag, dir)
 
 	// Remote-ref pivot: detection is pure (a box arg that is itself a remote @ref, or a thin
 	// workspace whose sole import auto-pivots a locally-undeclared image to its upstream source);
 	// the K1-coupled RESOLUTION (clone/cache the source, EnsureRepoDownloaded) rides the existing
 	// "remote-image-resolve" host seam. On a hit, reset to a fresh single-box build against the
 	// cached source dir — byte-equivalent to the former buildRemote's `(&BuildCmd{Boxes,Tag}).Run()`,
-	// which dropped every other flag (push/platform/cache/jobs/include-disabled/dev-local-pkg).
+	// which dropped every other flag (push/platform/cache/concurrency/include-disabled/dev-local-pkg).
 	if remoteRef, ok := buildkit.DetectRemoteBuildRef(dir, boxes); ok {
 		resolved, rerr := hc.remoteImageResolve(remoteRef, tag)
 		if rerr != nil {
@@ -338,7 +339,8 @@ func dispatchBuild(hc *hostClient, args []string) error {
 	}
 
 	// Reusable-artifact retention (post-step; skipped for --push): prune old CalVer tags + stale
-	// .build/_candy dirs down to defaults.keep_images, via verb:retention, under the lock held above.
+	// .build/_candy dirs down to the local document's retention.image, via verb:retention, under the
+	// lock held above.
 	if !req.Push {
 		pruneAfterBuild(hc, req.Dir)
 	}
@@ -402,14 +404,26 @@ func acquireBuildActivityLock(calver string) (func() error, error) {
 }
 
 // pruneAfterBuild runs the post-build retention prune via verb:retention (BuildPrune scope: tag
-// retention + stale .build/_candy staging dirs). Best-effort, warn-only. keep_images resolves
-// PLUGIN-SIDE via the shared sdk/loaderkit.ResolveRetentionDefaultsViaExecutor (K-wave 2 cone R6 —
-// the former "retention-defaults" HostBuild seam is DELETED) — the SAME defaults resolution
-// `charly clean` and candy/plugin-check's post-run prune hook use. Byte-equivalent to the former
-// core pruneAfterBuild (deleted from charly/retention_plugin.go in P8b).
+// retention + stale .build/_candy staging dirs). Best-effort, warn-only. What it keeps is the local
+// document's `section.operations.retention` (DESIGN D-STORE-16: "Every command that prunes reads
+// that one section"), read through kit.LocalRetention — the SAME read `charly clean` and
+// candy/plugin-check's post-run prune hook make. A document that sets no image count keeps the
+// image category disabled, exactly as the retention engine treats an absent count.
+// retainedImages is the image count a retention keeps (0 when it sets none — the disabled category).
+func retainedImages(r *spec.Retention) int {
+	if r == nil || r.Image == nil {
+		return 0
+	}
+	return *r.Image
+}
+
 func pruneAfterBuild(hc *hostClient, dir string) {
-	keep, _ := loaderkit.ResolveRetentionDefaultsViaExecutor(hc.ctx, hc.exec, dir)
-	reqJSON, err := json.Marshal(spec.RetentionRequest{Dir: dir, BuildPrune: true, KeepImages: keep})
+	retention, err := kit.LocalRetention(hc.ctx)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Warning: image retention prune: %v\n", err)
+		return
+	}
+	reqJSON, err := json.Marshal(spec.RetentionRequest{Dir: dir, BuildPrune: true, Retention: retention})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Warning: image retention prune: %v\n", err)
 		return
@@ -431,7 +445,7 @@ func pruneAfterBuild(hc *hostClient, dir string) {
 		return
 	}
 	if len(reply.ImageRefs) > 0 {
-		fmt.Fprintf(os.Stderr, "Pruned %d old image tag(s) (keep_images=%d)\n", len(reply.ImageRefs), keep)
+		fmt.Fprintf(os.Stderr, "Pruned %d old image tag(s) (retention.image=%d)\n", len(reply.ImageRefs), retainedImages(retention))
 	}
 	if len(reply.BuildDirs) > 0 {
 		fmt.Fprintf(os.Stderr, "Pruned %d build-staging dir(s) under .build/_candy\n", len(reply.BuildDirs))

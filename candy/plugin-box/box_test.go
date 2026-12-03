@@ -11,6 +11,7 @@ import (
 	"github.com/alecthomas/kong"
 	"github.com/opencharly/sdk/kit"
 	pb "github.com/opencharly/spec/proto"
+	"github.com/opencharly/spec/spec"
 )
 
 // TestNewMeta_DeclaresNestedCommands proves Describe advertises exactly the twelve nested
@@ -150,7 +151,7 @@ func TestBuildGrammar_Parse(t *testing.T) {
 		"jupyter", "arch-builder",
 		"--push", "--tag", "2026.100.0000", "--platform", "linux/amd64",
 		"--cache", "registry", "--no-cache",
-		"--jobs", "8", "--stage-parallelism", "2",
+		"--concurrency", "8", "--action-concurrency", "2",
 		"--include-disabled", "--dev-local-pkg",
 	}
 	if _, err := parseLeaf("build", &g, args); err != nil {
@@ -174,11 +175,11 @@ func TestBuildGrammar_Parse(t *testing.T) {
 	if !g.NoCache {
 		t.Error("NoCache = false, want true")
 	}
-	if g.Jobs != 8 {
-		t.Errorf("Jobs = %d, want 8", g.Jobs)
+	if g.Concurrency != 8 {
+		t.Errorf("Concurrency = %d, want 8", g.Concurrency)
 	}
-	if g.StageParallelism != 2 {
-		t.Errorf("StageParallelism = %d, want 2", g.StageParallelism)
+	if g.ActionConcurrency != 2 {
+		t.Errorf("ActionConcurrency = %d, want 2", g.ActionConcurrency)
 	}
 	if !g.IncludeDisabled {
 		t.Error("IncludeDisabled = false, want true")
@@ -232,14 +233,17 @@ func TestAcquireBuildActivityLock_WritesContentAndReleases(t *testing.T) {
 	}
 }
 
-// TestBuildGrammar_JobsEnvBindings verifies the Kong env bindings on the build parallelism +
-// cache flags — CHARLY_BUILD_JOBS → Jobs, CHARLY_STAGE_PARALLELISM → StageParallelism,
-// CHARLY_BUILD_CACHE → Cache. Moved from charly/build_jobs_test.go (P8b — the former core BuildCmd
-// is DELETED; the env bindings now live on this grammar), so the bindings can't silently regress.
-func TestBuildGrammar_JobsEnvBindings(t *testing.T) {
-	t.Setenv("CHARLY_BUILD_JOBS", "6")
-	t.Setenv("CHARLY_STAGE_PARALLELISM", "9")
+// TestBuildGrammar_EnvBindings verifies the Kong env bindings on the build grammar:
+// CHARLY_ACTION_CONCURRENCY → ActionConcurrency (the per-build override of
+// section.build.action_concurrency, DESIGN D-STORE-15) and CHARLY_BUILD_CACHE → Cache. The retired
+// bindings of the project-level `defaults:` knobs (CHARLY_BUILD_JOBS, CHARLY_STAGE_PARALLELISM) are
+// set too and must bind NOTHING, so a leftover binding fails here rather than silently steering a
+// build from an environment variable the contract no longer names.
+func TestBuildGrammar_EnvBindings(t *testing.T) {
+	t.Setenv("CHARLY_ACTION_CONCURRENCY", "9")
 	t.Setenv("CHARLY_BUILD_CACHE", "registry")
+	t.Setenv("CHARLY_BUILD_JOBS", "6")
+	t.Setenv("CHARLY_STAGE_PARALLELISM", "7")
 
 	var cli struct {
 		Build buildGrammar `cmd:""`
@@ -251,14 +255,41 @@ func TestBuildGrammar_JobsEnvBindings(t *testing.T) {
 	if _, err := p.Parse([]string{"build"}); err != nil {
 		t.Fatalf("parse: %v", err)
 	}
-	if cli.Build.Jobs != 6 {
-		t.Errorf("Jobs from CHARLY_BUILD_JOBS = %d, want 6", cli.Build.Jobs)
+	if cli.Build.ActionConcurrency != 9 {
+		t.Errorf("ActionConcurrency from CHARLY_ACTION_CONCURRENCY = %d, want 9", cli.Build.ActionConcurrency)
 	}
-	if cli.Build.StageParallelism != 9 {
-		t.Errorf("StageParallelism from CHARLY_STAGE_PARALLELISM = %d, want 9", cli.Build.StageParallelism)
+	if cli.Build.Concurrency != 0 {
+		t.Errorf("Concurrency = %d, want 0: no environment variable binds it", cli.Build.Concurrency)
 	}
 	if cli.Build.Cache != "registry" {
 		t.Errorf("Cache from CHARLY_BUILD_CACHE = %q, want registry", cli.Build.Cache)
+	}
+}
+
+// TestBuildGrammar_RequestThreadsConcurrency: the parsed `--concurrency` / `--action-concurrency`
+// reach the spec.BuildRequest build:box receives as Concurrency / ActionConcurrency (the per-build
+// overrides of section.build, DESIGN D-STORE-15), beside every other flag.
+func TestBuildGrammar_RequestThreadsConcurrency(t *testing.T) {
+	var g buildGrammar
+	if _, err := parseLeaf("build", &g, []string{"--concurrency", "3", "--action-concurrency", "5", "--cache", "none", "--push"}); err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	req := g.request([]string{"app"}, "2026.100.0000", "/proj")
+	want := spec.BuildRequest{Boxes: []string{"app"}, Tag: "2026.100.0000", Dir: "/proj", Cache: "none", Push: true, Concurrency: 3, ActionConcurrency: 5}
+	if !reflect.DeepEqual(req, want) {
+		t.Fatalf("request = %+v\nwant      %+v", req, want)
+	}
+}
+
+// TestBuildGrammar_RetiredFlagsRejected: the retired `--jobs` / `--stage-parallelism` spellings are
+// gone from the grammar (hard cutover, DESIGN D-STORE-15), so each one fails AT THE FLAG rather than
+// being silently accepted.
+func TestBuildGrammar_RetiredFlagsRejected(t *testing.T) {
+	for _, flag := range []string{"--jobs", "--stage-parallelism"} {
+		var g buildGrammar
+		if _, err := parseLeaf("build", &g, []string{flag, "2"}); err == nil {
+			t.Errorf("%s parsed; the retired flag must be rejected", flag)
+		}
 	}
 }
 
@@ -278,7 +309,7 @@ func TestBuildGrammar_Parse_MinimalArgs(t *testing.T) {
 	if g.Tag != "" || g.Platform != "" || g.Cache != "" {
 		t.Errorf("string flags = %+v, want all empty", g)
 	}
-	if g.Jobs != 0 || g.StageParallelism != 0 {
+	if g.Concurrency != 0 || g.ActionConcurrency != 0 {
 		t.Errorf("int flags = %+v, want all zero", g)
 	}
 }

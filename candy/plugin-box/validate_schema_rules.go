@@ -127,7 +127,7 @@ func validateProjectCUESchemas(ctx context.Context, ex *sdk.Executor, cfg *spec.
 		// disjunction-resolution): a scratch box with neither base nor from is valid, but
 		// Concrete(true) can't resolve the base/from mutual-exclusion disjunction when both are
 		// absent. The re-wiring's purpose is to catch SET-value declarative violations
-		// (version/jobs/check_level/…), which Unify().Validate() catches; the only required #Box
+		// (version/check_level/…), which Unify().Validate() catches; the only required #Box
 		// field, name, is always injected above.
 		if verr := loaderkit.ValidateEntityClosedCUE("box", "box:"+name, doc.LookupPath(cue.ParsePath("box"))); verr != nil {
 			e.Add("%v", verr)

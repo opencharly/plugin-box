@@ -80,7 +80,7 @@ func TestValidateSummaryIsActuallyPrintedOnSuccess(t *testing.T) {
 	}
 	os.Stdout = w
 	verr := emitVerdict(spec.Diagnostics{}, validateSummary{Candies: 2, Boxes: 1})
-	w.Close()
+	_ = w.Close()
 	os.Stdout = orig
 
 	var buf bytes.Buffer
@@ -104,7 +104,7 @@ func TestValidateSummaryPrintsNothingOnFailure(t *testing.T) {
 	os.Stdout = w
 	_ = emitVerdict(spec.Diagnostics{Items: []spec.Diagnostic{{Severity: "error", Message: "boom"}}},
 		validateSummary{Candies: 2})
-	w.Close()
+	_ = w.Close()
 	os.Stdout = orig
 	var buf bytes.Buffer
 	_, _ = io.Copy(&buf, r)
