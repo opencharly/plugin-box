@@ -593,7 +593,7 @@ func (c *newProjectGrammar) Run() error {
 	fmt.Fprintln(os.Stderr, "  # Add a candy, populate it, wire it into a box, then build:")
 	fmt.Fprintln(os.Stderr, "  charly -C "+c.Dir+" box new candy my-candy")
 	fmt.Fprintln(os.Stderr, "  charly -C "+c.Dir+" candy add-rpm my-candy curl jq")
-	fmt.Fprintln(os.Stderr, "  charly -C "+c.Dir+" box new box my-box --base quay.io/fedora/fedora:43 --candy my-candy")
+	fmt.Fprintln(os.Stderr, "  charly -C "+c.Dir+" box new box my-box --base quay.io/fedora/fedora:43 --build rpm --candy my-candy")
 	fmt.Fprintln(os.Stderr, "  charly -C "+c.Dir+" box build my-box")
 	return nil
 }
@@ -601,6 +601,7 @@ func (c *newProjectGrammar) Run() error {
 type newBoxGrammar struct {
 	Name    string   `arg:"" help:"Name for the new box entry"`
 	Base    string   `name:"base" required:"" help:"Base image (URL like quay.io/... or another box name)"`
+	Build   []string `name:"build" required:"" sep:"," help:"Comma-separated package formats the box builds with (rpm, deb, pac, apk, ...)"`
 	Candies []string `name:"candy" sep:"," help:"Comma-separated list of candy names to include"`
 }
 
@@ -609,7 +610,7 @@ func (c *newBoxGrammar) Run() error {
 	if err != nil {
 		return err
 	}
-	if err := kit.AddBox(dir, c.Name, c.Base, c.Candies); err != nil {
+	if err := kit.AddBox(dir, c.Name, c.Base, c.Build, c.Candies); err != nil {
 		return err
 	}
 	fmt.Fprintf(os.Stderr, "Added box %s to charly.yml\n", c.Name)
