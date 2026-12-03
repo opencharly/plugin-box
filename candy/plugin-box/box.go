@@ -223,9 +223,8 @@ func dispatchPull(hc *hostClient, args []string) error {
 
 // --- box build ---
 
-// buildGrammar is the `charly box build [boxes…] [flags]` CLI surface — the former static core
-// build leaf (P8b relocated its Run body into dispatchBuild): same positional, same nine flags.
-// Kong resolves the env bindings in-plugin at parse time and dispatchBuild threads the resolved
+// buildGrammar is the `charly box build [boxes…] [flags]` CLI surface: one optional positional and
+// nine flags. Kong resolves the env bindings in-plugin at parse time and dispatchBuild threads the resolved
 // values into the spec.BuildRequest it invokes build:box with.
 //
 // The two concurrency flags are the per-build overrides of the local document's build section
@@ -265,8 +264,7 @@ func (g buildGrammar) request(boxes []string, tag, dir string) spec.BuildRequest
 	}
 }
 
-// dispatchBuild runs the `charly box build` body IN-PLUGIN (P8b — the former hidden core
-// __box-build reentry is DELETED): NormalizeBoxArgs → remote-ref pivot DETECTION (pure sdk,
+// dispatchBuild runs the `charly box build` body IN-PLUGIN: NormalizeBoxArgs → remote-ref pivot DETECTION (pure sdk,
 // buildkit.DetectRemoteBuildRef) → resolve any remote ref over the existing
 // HostBuild("remote-image-resolve") seam → compute the CalVer tag ONCE → hold the build-activity
 // flock → InvokeProvider(build:box) (the compiled-in candy/plugin-build podman DRIVE) → post-build
@@ -299,9 +297,9 @@ func dispatchBuild(hc *hostClient, args []string) error {
 	// Remote-ref pivot: detection is pure (a box arg that is itself a remote @ref, or a thin
 	// workspace whose sole import auto-pivots a locally-undeclared image to its upstream source);
 	// the K1-coupled RESOLUTION (clone/cache the source, EnsureRepoDownloaded) rides the existing
-	// "remote-image-resolve" host seam. On a hit, reset to a fresh single-box build against the
-	// cached source dir — byte-equivalent to the former buildRemote's `(&BuildCmd{Boxes,Tag}).Run()`,
-	// which dropped every other flag (push/platform/cache/concurrency/include-disabled/dev-local-pkg).
+	// "remote-image-resolve" host seam. On a hit, the build is a fresh single-box build against the
+	// cached source dir that carries only the box and the tag: every other flag
+	// (push/platform/cache/concurrency/include-disabled/dev-local-pkg) applies to a local build only.
 	if remoteRef, ok := buildkit.DetectRemoteBuildRef(dir, boxes); ok {
 		resolved, rerr := hc.remoteImageResolve(remoteRef, tag)
 		if rerr != nil {

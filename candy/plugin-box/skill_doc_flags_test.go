@@ -15,11 +15,8 @@ import (
 //
 // Every `.agents/skills/<verb>/SKILL.md` in this repo is published VERBATIM into the
 // opencharly/marketplace corpus, and every harness loads that corpus. A body that documents a flag
-// this plugin's grammar does not define therefore publishes a command that fails AT THE FLAG.
-// Two spellings have carried that class into the corpus: `--platform`, deleted from the pull
-// grammar (opencharly/plugin-box#40) while the body still documented it, and the inner-concurrency
-// flag, whose contract spelling the grammar did not accept until it was renamed to match the
-// contract (opencharly/plugin-box#65; today `--action-concurrency` / `CHARLY_ACTION_CONCURRENCY`).
+// this plugin's grammar does not define therefore publishes a command that fails AT THE FLAG, and
+// this control turns that into a test failure in the repo that owns both the body and the grammar.
 //
 // The control reads each body from the SAME path the corpus generator reads it from, and asserts
 // that the surface the body presents for its OWN command is one this plugin's Kong grammar

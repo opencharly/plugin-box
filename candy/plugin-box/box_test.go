@@ -235,10 +235,10 @@ func TestAcquireBuildActivityLock_WritesContentAndReleases(t *testing.T) {
 
 // TestBuildGrammar_EnvBindings verifies the Kong env bindings on the build grammar:
 // CHARLY_ACTION_CONCURRENCY → ActionConcurrency (the per-build override of
-// section.build.action_concurrency, DESIGN D-STORE-15) and CHARLY_BUILD_CACHE → Cache. The retired
-// bindings of the project-level `defaults:` knobs (CHARLY_BUILD_JOBS, CHARLY_STAGE_PARALLELISM) are
-// set too and must bind NOTHING, so a leftover binding fails here rather than silently steering a
-// build from an environment variable the contract no longer names.
+// section.build.action_concurrency, DESIGN D-STORE-15) and CHARLY_BUILD_CACHE → Cache.
+// CHARLY_BUILD_JOBS and CHARLY_STAGE_PARALLELISM are set too and must bind NOTHING: the contract
+// names neither, so a binding to either fails here rather than steering a build from a variable
+// the contract does not define.
 func TestBuildGrammar_EnvBindings(t *testing.T) {
 	t.Setenv("CHARLY_ACTION_CONCURRENCY", "9")
 	t.Setenv("CHARLY_BUILD_CACHE", "registry")
@@ -281,14 +281,14 @@ func TestBuildGrammar_RequestThreadsConcurrency(t *testing.T) {
 	}
 }
 
-// TestBuildGrammar_RetiredFlagsRejected: the retired `--jobs` / `--stage-parallelism` spellings are
-// gone from the grammar (hard cutover, DESIGN D-STORE-15), so each one fails AT THE FLAG rather than
-// being silently accepted.
-func TestBuildGrammar_RetiredFlagsRejected(t *testing.T) {
+// TestBuildGrammar_UndefinedConcurrencyFlagsRejected: `--jobs` and `--stage-parallelism` are not
+// flags of the grammar (DESIGN D-STORE-15 names the two concurrency overrides, `--concurrency` and
+// `--action-concurrency`), so each fails AT THE FLAG rather than being silently accepted.
+func TestBuildGrammar_UndefinedConcurrencyFlagsRejected(t *testing.T) {
 	for _, flag := range []string{"--jobs", "--stage-parallelism"} {
 		var g buildGrammar
 		if _, err := parseLeaf("build", &g, []string{flag, "2"}); err == nil {
-			t.Errorf("%s parsed; the retired flag must be rejected", flag)
+			t.Errorf("%s parsed; a flag the grammar does not define must be rejected", flag)
 		}
 	}
 }

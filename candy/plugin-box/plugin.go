@@ -32,8 +32,8 @@
 //     envelope (registry/name are tag-independent), so no loader is needed. The former core
 //     BoxPullCmd + its hidden __box-pull reentry are DELETED.
 //
-//   - command:build — `charly box build`: runs the build body IN-PLUGIN (P8b — the former core
-//     BuildCmd + its hidden __box-build reentry are DELETED). dispatchBuild normalizes the box args,
+//   - command:build — `charly box build`: runs the build body IN-PLUGIN. dispatchBuild normalizes
+//     the box args,
 //     pivots to a remote @ref source (buildkit.DetectRemoteBuildRef detects it sdk-side; the
 //     HostBuild("remote-image-resolve") seam clones/caches the source) when needed, computes the
 //     CalVer tag, holds the build-activity flock (reconstructed from kit primitives), INVOKES the peer

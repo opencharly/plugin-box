@@ -606,7 +606,7 @@ file from the index and discards any other uncommitted work it holds.
 
 - `/charly-image:layer` -- Layer definitions that get built
 - `/charly-check:check` -- Tests are embedded as `ai.opencharly.description` OCI label at build time; LABEL-at-end optimization (see Cache Efficiency above) makes test edits cheap.
-- `/charly-core:charly-update` -- `charly update <image> --build` invokes `BuildCmd.Run` and picks up the same `--concurrency` cap and stale-`:latest` caveat
+- `/charly-core:charly-update` -- `charly update <image> --build` runs the same build and picks up the same `--concurrency` cap
 - `/charly-vm:vm` -- Building bootc disk images (`charly vm build`)
 - `/charly-core:charly-config` -- Engine configuration
 - `/charly-automation:enc` -- Encrypted-volume restart path interacts with the `--build` flow (`charly config mount` short-circuit means builds can restart services without touching the keyring)

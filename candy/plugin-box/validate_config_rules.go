@@ -1,25 +1,16 @@
 package box
 
-// validate_config_rules.go — the PURE raw-config validate rules relocated out of charly core
-// (K3-W2, task #13, orchestrator ruling 3(b)): validateBuildAndDistro / validateBoxBaseFrom /
-// validateBuilderRefs operate ONLY on plain
-// *spec.Config / spec.BoxConfig / *spec.DistroConfig / *spec.BuilderConfig — no CUE, no registry,
-// no host-only dependency — so they move here VERBATIM, and this plugin now self-loads the raw
-// config itself via the hoisted sdk/loaderkit.LoadUnifiedViaExecutor witness (the SAME canonical
-// plugin-side loader candy/plugin-build/plugin-vm/plugin-fleet already share, K3-W2 unit 2) instead
-// of receiving it from the host's (now-slimmed) "validate-project-checks" seam.
+// validate_config_rules.go — the pure raw-config validate rules. validateBuildAndDistro /
+// validateBoxBaseFrom / validateBuilderRefs read only plain *spec.Config / spec.BoxConfig /
+// *spec.DistroConfig / *spec.BuilderConfig — no CUE, no registry, no host-only dependency — and this
+// plugin self-loads that raw config through sdk/loaderkit.LoadUnifiedViaExecutor, the plugin-side
+// loader candy/plugin-build, plugin-vm and plugin-fleet share. The CUE-schema-conformance pair and
+// the remote-candy check live in validate_schema_rules.go, so the whole `charly box validate` rule
+// set runs plugin-side and the host answers only the registry question ("validate-word-sets").
 //
-// The CUE-schema-conformance pair and the remote-candy check followed them in K-wave 2 cone R1
-// unit B — see validate_schema_rules.go, which records why the two reasons this file's header used
-// to give for keeping them host-side ("they need the host's spliced cross-plugin CUE schema" and
-// "no executor-backed RefsCollectSeams bridge exists") were both already false when written. So the
-// whole `charly box validate` rule set runs plugin-side now, and the fat "validate-project-checks"
-// HostBuild seam is gone; the host answers only the registry question ("validate-word-sets").
-//
-// The project-level `defaults:` block is gone (DESIGN D-STORE-15/16): how a machine builds and what
-// it keeps live in the local document's `section:`, which CUE types (spec/schema/section.cue), so
-// the former build-tunable and defaults-merge range rules have no field left to read and are
-// deleted rather than ported — the schema is the one place those ranges are stated.
+// How a machine builds and what it keeps live in the local document's `section:` (DESIGN
+// D-STORE-15/16), which CUE types (spec/schema/section.cue). The schema is the one place those
+// ranges are stated, so no rule here restates one (D-SCH-1).
 
 import (
 	"context"
