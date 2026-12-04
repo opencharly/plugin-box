@@ -12,7 +12,7 @@ Canonical files:
 - `candy/plugin-box/` — the Go source: `plugin.go`, `box.go`, `validate*.go`,
   `inspect_list.go`, `box_load.go`, `merge_cmd.go`, `reconcile.go`,
   `cmd/serve/main.go`.
-- `.github/workflows/tag-on-merge.yml` — CalVer tag + `CHANGELOG/` on merge.
+- `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
 - `.agents/skills/<name>/SKILL.md` (10) — the `charly box` verb skills (`build`,
   `generate`, `inspect`, `list`, `load`, `merge`, `new`, `pull`, `reconcile`,
   `validate`), authored HERE beside the handlers they document. Their
@@ -61,8 +61,8 @@ Canonical files:
 - PR-only. Every change lands through a pull request; the org-required
   `charly/pr-validator` validates the diff and body and arms native auto-merge on
   PASS. Direct pushes to `main` are blocked.
-- History lives in `CHANGELOG/` (written by `tag-on-merge` at merge time); the PR
-  body IS the changelog.
+- History is `git log`: one squash commit per PR, whose message is the PR title and
+  body, at its CalVer tag.
 - The authoritative rulebook is the umbrella `AGENTS.md` in
   `opencharly/opencharly` and `charly/AGENTS.md` in the charly repo. Do not
   restate its rules here.
