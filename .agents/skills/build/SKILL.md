@@ -181,8 +181,8 @@ in `charly.yml` → built-in fallback** (4). The inner auto value (when
 `--stage-parallelism` / `CHARLY_STAGE_PARALLELISM` / `defaults.stage_parallelism` are all unset) is
 CPU-proportional, capped at `defaults.stage_parallelism_cap`: `min(NCPU, cap)`.
 The cap is the operative ceiling, and it is the project's own to set. (The 20-run
-race gate required before raising it on a new engine version is recorded at opencharly/charly
-`v2026.301.1935`.)
+race gate required before raising it on a new engine version is recorded in
+opencharly/charly#1084, merged at `v2026.301.1935`.)
 
 ```yaml
 # charly.yml — defaults: block
