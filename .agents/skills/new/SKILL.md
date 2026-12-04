@@ -37,7 +37,7 @@ Each verb also auto-becomes an MCP tool (`box.new.project`, `box.new.box`, `box.
 ```bash
 charly box new project ~/my-project
 # Creates:
-#   ~/my-project/charly.yml  (version + discover: [box, candy] + defaults)
+#   ~/my-project/charly.yml  (discover: [box, candy] + default: {image_registry})
 #   ~/my-project/box/         (empty — boxes discovered per-dir)
 #   ~/my-project/candy/       (empty — candies discovered per-dir)
 #   ~/my-project/.gitignore   (ignores .build/ + editor scratch files)
