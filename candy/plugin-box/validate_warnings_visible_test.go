@@ -20,7 +20,7 @@ func captureStderr(t *testing.T, fn func()) string {
 	}
 	os.Stderr = w
 	fn()
-	w.Close()
+	_ = w.Close()
 	os.Stderr = old
 	var buf bytes.Buffer
 	if _, err := io.Copy(&buf, r); err != nil {

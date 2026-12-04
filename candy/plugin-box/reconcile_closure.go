@@ -57,19 +57,19 @@ func reportClosure(w io.Writer, foreign []foreignPin, target map[string]string) 
 		}
 	}
 	if unfetched > 0 {
-		fmt.Fprintf(w, "%d ref(s) in this project's closure could NOT be fetched — the closure is only PARTLY known:\n", unfetched)
+		_, _ = fmt.Fprintf(w, "%d ref(s) in this project's closure could NOT be fetched — the closure is only PARTLY known:\n", unfetched)
 		for _, f := range foreign {
 			if f.unfetched {
-				fmt.Fprintf(w, "  %s: unfetchable (no export cached, and the fetch failed)\n", f.source)
+				_, _ = fmt.Fprintf(w, "  %s: unfetchable (no export cached, and the fetch failed)\n", f.source)
 			}
 		}
 	}
 	if skewed > 0 {
-		fmt.Fprintf(w, "%d pin(s) in OTHER repos of this project's closure disagree with the closure-wide target — this project cannot rewrite them, the owning repo must:\n", skewed)
+		_, _ = fmt.Fprintf(w, "%d pin(s) in OTHER repos of this project's closure disagree with the closure-wide target — this project cannot rewrite them, the owning repo must:\n", skewed)
 		for _, f := range foreign {
 			if !f.unfetched {
 				if want := target[f.repo]; want != "" && f.version != want {
-					fmt.Fprintf(w, "  %s (%s): %s -> %s\n", f.repo, f.file, f.version, want)
+					_, _ = fmt.Fprintf(w, "  %s (%s): %s -> %s\n", f.repo, f.file, f.version, want)
 				}
 			}
 		}

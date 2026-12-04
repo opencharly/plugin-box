@@ -27,7 +27,7 @@ Each verb also auto-becomes an MCP tool (`box.new.project`, `box.new.box`, `box.
 | Action | Command | Description |
 |--------|---------|-------------|
 | New project | `charly box new project <dir>` | Scaffold a fresh charly project (charly.yml + box/ + candy/ + .gitignore) |
-| New box | `charly box new box <name> --base <ref> [--candy a,b,c]` | Write box/<name>/charly.yml |
+| New box | `charly box new box <name> --base <ref> --build <fmt> [--candy a,b,c]` | Write box/<name>/charly.yml |
 | New candy | `charly box new candy <name>` | Create candy/<name>/charly.yml |
 
 ## Usage
@@ -37,7 +37,7 @@ Each verb also auto-becomes an MCP tool (`box.new.project`, `box.new.box`, `box.
 ```bash
 charly box new project ~/my-project
 # Creates:
-#   ~/my-project/charly.yml  (version + discover: [box, candy] + defaults)
+#   ~/my-project/charly.yml  (discover: [box, candy] + default: {image_registry})
 #   ~/my-project/box/         (empty — boxes discovered per-dir)
 #   ~/my-project/candy/       (empty — candies discovered per-dir)
 #   ~/my-project/.gitignore   (ignores .build/ + editor scratch files)
@@ -47,27 +47,39 @@ charly box new project ~/my-project
 build vocabulary (and the default sidecar templates) are EMBEDDED in the `charly` binary
 (`charly/charly.yml`, `//go:embed`) — no build vocabulary to copy or `format_config` to wire. Declare
 `distro:`/`builder:`/`init:`/`resource:` in `charly.yml` (or an imported vocab file) ONLY to
-extend or override the embedded default. Add a box with `charly box new box <name>`
-(writes `box/<name>/charly.yml`) and a candy with `charly box new candy <name>` (writes
-`candy/<name>/charly.yml`).
+extend or override the embedded default. The project's `charly.yml` declares
+`default: {image_registry: …}`, where its boxes are published. Add a box with
+`charly box new box <name>` (writes `box/<name>/charly.yml`) and a candy with
+`charly box new candy <name>` (writes `candy/<name>/charly.yml`).
+
+A box states its own fields: the document `default:` never supplies a box's package formats,
+platform or tag (D-DEF-2), so `box new box` takes the formats as `--build`. A box built `from:`
+another box inherits them through the base chain.
+
+The proof of a scaffold is its output passing the gates a load and a build apply: sdk's
+`TestScaffoldProject_PassesTheDocumentGate` runs the scaffolded `charly.yml` through the document
+gate, and `TestResolveBox_ResolvesABoxAddBoxWrote` resolves a box `box new box` wrote. charly's
+`check-commands-local` bed runs the printed flow through `box generate`.
 
 ### `charly box new box <name>`
 
 ```bash
 charly -C ~/my-project box new box hello \
     --base quay.io/fedora/fedora:43 \
+    --build rpm \
     --candy sshd,tmux
 # Writes box/hello/charly.yml (an image = a `candy:` node carrying `base:`).
 # The NAME is the node key, not a field — there is no `name:`:
 #   hello:
 #       candy:
 #           base: quay.io/fedora/fedora:43
+#           build: [rpm]
 #           candy:
 #               - sshd
 #               - tmux
 ```
 
-Flags: `--base` (required — URL or name of another box), `--candy` (optional comma-separated candy names). Existing `charly.yml` comments + key order are preserved.
+Flags: `--base` (required — URL or name of another box), `--build` (required — the comma-separated package formats the box builds with, e.g. `rpm`, `deb`, `pac`), `--candy` (optional comma-separated candy names). Existing `charly.yml` comments + key order are preserved.
 
 ### `charly box new candy <name>`
 
@@ -88,7 +100,7 @@ The end-to-end scaffold → build flow:
 2. (optional) Declare `distro:`/`builder:`/`init:`/`resource:` only to EXTEND or OVERRIDE the embedded build vocabulary — a fresh project needs none
 3. `charly box new candy my-svc` — create a candy
 4. `charly candy add-rpm my-svc openssh-server` — populate packages (see `/charly-image:layer`)
-5. `charly box new box my-app --base quay.io/fedora/fedora:43 --candy my-svc` — wire into charly.yml
+5. `charly box new box my-app --base quay.io/fedora/fedora:43 --build rpm --candy my-svc` — wire into charly.yml
 6. `charly box validate` — check for errors
 7. `charly box build my-app` — build the image
 

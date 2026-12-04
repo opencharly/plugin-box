@@ -32,14 +32,14 @@
 //     envelope (registry/name are tag-independent), so no loader is needed. The former core
 //     BoxPullCmd + its hidden __box-pull reentry are DELETED.
 //
-//   - command:build — `charly box build`: runs the build body IN-PLUGIN (P8b — the former core
-//     BuildCmd + its hidden __box-build reentry are DELETED). dispatchBuild normalizes the box args,
+//   - command:build — `charly box build`: runs the build body IN-PLUGIN. dispatchBuild normalizes
+//     the box args,
 //     pivots to a remote @ref source (buildkit.DetectRemoteBuildRef detects it sdk-side; the
 //     HostBuild("remote-image-resolve") seam clones/caches the source) when needed, computes the
 //     CalVer tag, holds the build-activity flock (reconstructed from kit primitives), INVOKES the peer
 //     compiled-in build:box word (candy/plugin-build's podman DRIVE) over InvokeProvider, and runs the
-//     post-build retention prune (verb:retention, keep_images resolved plugin-side via
-//     loaderkit.ResolveRetentionDefaultsViaExecutor — K-wave 2 cone R6; skipped for --push). The
+//     post-build retention prune (verb:retention, keeping the local document's
+//     section.operations.retention read through kit.LocalRetention; skipped for --push). The
 //     host-coupled remainder a sdk-only candy cannot do — the remote-ref
 //     clone/cache (EnsureRepoDownloaded, K1), the build-engine RESOLVE legs, the bootstrap
 //     builder pre-pass — stays behind thin HostBuild seams the candy invokes.

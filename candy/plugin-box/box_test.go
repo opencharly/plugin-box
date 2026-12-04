@@ -6,11 +6,14 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/alecthomas/kong"
 	"github.com/opencharly/sdk/kit"
 	pb "github.com/opencharly/spec/proto"
+	"github.com/opencharly/spec/spec"
+	"gopkg.in/yaml.v3"
 )
 
 // TestNewMeta_DeclaresNestedCommands proves Describe advertises exactly the twelve nested
@@ -99,8 +102,54 @@ func TestNewGrammar_Parse(t *testing.T) {
 	if cmd := mustParse("project", "somedir").Command(); cmd != "project <dir>" {
 		t.Errorf("new project: command = %q, want %q", cmd, "project <dir>")
 	}
-	if cmd := mustParse("box", "my-box", "--base", "quay.io/fedora/fedora:43", "--candy", "a,b").Command(); cmd != "box <name>" {
+	if cmd := mustParse("box", "my-box", "--base", "quay.io/fedora/fedora:43", "--build", "rpm", "--candy", "a,b").Command(); cmd != "box <name>" {
 		t.Errorf("new box: command = %q, want %q", cmd, "box <name>")
+	}
+	// A box names its package formats: `box new box` without --build is a parse error.
+	var g newGrammar
+	parser, err := kong.New(&g, kong.Exit(func(int) {}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := parser.Parse([]string{"box", "my-box", "--base", "quay.io/fedora/fedora:43"}); err == nil {
+		t.Error("new box without --build parsed; --build must be required")
+	}
+}
+
+// TestNewBoxGrammar_RunWritesBuild: `box new box --build deb,rpm` writes the formats into the
+// box's own file, so the box it scaffolds names its package formats.
+func TestNewBoxGrammar_RunWritesBuild(t *testing.T) {
+	dir := t.TempDir()
+	if err := kit.ScaffoldProject(dir); err != nil {
+		t.Fatalf("ScaffoldProject: %v", err)
+	}
+	t.Chdir(dir)
+	var g newGrammar
+	parser, err := kong.New(&g, kong.Exit(func(int) {}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	kctx, err := parser.Parse([]string{"box", "my-box", "--base", "quay.io/fedora/fedora:43", "--build", "deb,rpm"})
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if err := kctx.Run(); err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "box", "my-box", "charly.yml"))
+	if err != nil {
+		t.Fatalf("read the box file: %v", err)
+	}
+	var doc map[string]struct {
+		Candy struct {
+			Build []string `yaml:"build"`
+		} `yaml:"candy"`
+	}
+	if err := yaml.Unmarshal(raw, &doc); err != nil {
+		t.Fatalf("parse the box file: %v\n%s", err, raw)
+	}
+	if got, want := doc["my-box"].Candy.Build, []string{"deb", "rpm"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("my-box build = %v, want %v\n%s", got, want, raw)
 	}
 }
 
@@ -150,7 +199,7 @@ func TestBuildGrammar_Parse(t *testing.T) {
 		"jupyter", "arch-builder",
 		"--push", "--tag", "2026.100.0000", "--platform", "linux/amd64",
 		"--cache", "registry", "--no-cache",
-		"--jobs", "8", "--stage-parallelism", "2",
+		"--concurrency", "8", "--action-concurrency", "2",
 		"--include-disabled", "--dev-local-pkg",
 	}
 	if _, err := parseLeaf("build", &g, args); err != nil {
@@ -174,11 +223,11 @@ func TestBuildGrammar_Parse(t *testing.T) {
 	if !g.NoCache {
 		t.Error("NoCache = false, want true")
 	}
-	if g.Jobs != 8 {
-		t.Errorf("Jobs = %d, want 8", g.Jobs)
+	if g.Concurrency != 8 {
+		t.Errorf("Concurrency = %d, want 8", g.Concurrency)
 	}
-	if g.StageParallelism != 2 {
-		t.Errorf("StageParallelism = %d, want 2", g.StageParallelism)
+	if g.ActionConcurrency != 2 {
+		t.Errorf("ActionConcurrency = %d, want 2", g.ActionConcurrency)
 	}
 	if !g.IncludeDisabled {
 		t.Error("IncludeDisabled = false, want true")
@@ -232,14 +281,17 @@ func TestAcquireBuildActivityLock_WritesContentAndReleases(t *testing.T) {
 	}
 }
 
-// TestBuildGrammar_JobsEnvBindings verifies the Kong env bindings on the build parallelism +
-// cache flags — CHARLY_BUILD_JOBS → Jobs, CHARLY_STAGE_PARALLELISM → StageParallelism,
-// CHARLY_BUILD_CACHE → Cache. Moved from charly/build_jobs_test.go (P8b — the former core BuildCmd
-// is DELETED; the env bindings now live on this grammar), so the bindings can't silently regress.
-func TestBuildGrammar_JobsEnvBindings(t *testing.T) {
-	t.Setenv("CHARLY_BUILD_JOBS", "6")
-	t.Setenv("CHARLY_STAGE_PARALLELISM", "9")
+// TestBuildGrammar_EnvBindings verifies the Kong env bindings on the build grammar:
+// CHARLY_ACTION_CONCURRENCY → ActionConcurrency (the per-build override of
+// section.build.action_concurrency, DESIGN D-STORE-15) and CHARLY_BUILD_CACHE → Cache.
+// CHARLY_BUILD_JOBS and CHARLY_STAGE_PARALLELISM are set too and must bind NOTHING: the contract
+// names neither, so a binding to either fails here rather than steering a build from a variable
+// the contract does not define.
+func TestBuildGrammar_EnvBindings(t *testing.T) {
+	t.Setenv("CHARLY_ACTION_CONCURRENCY", "9")
 	t.Setenv("CHARLY_BUILD_CACHE", "registry")
+	t.Setenv("CHARLY_BUILD_JOBS", "6")
+	t.Setenv("CHARLY_STAGE_PARALLELISM", "7")
 
 	var cli struct {
 		Build buildGrammar `cmd:""`
@@ -251,14 +303,41 @@ func TestBuildGrammar_JobsEnvBindings(t *testing.T) {
 	if _, err := p.Parse([]string{"build"}); err != nil {
 		t.Fatalf("parse: %v", err)
 	}
-	if cli.Build.Jobs != 6 {
-		t.Errorf("Jobs from CHARLY_BUILD_JOBS = %d, want 6", cli.Build.Jobs)
+	if cli.Build.ActionConcurrency != 9 {
+		t.Errorf("ActionConcurrency from CHARLY_ACTION_CONCURRENCY = %d, want 9", cli.Build.ActionConcurrency)
 	}
-	if cli.Build.StageParallelism != 9 {
-		t.Errorf("StageParallelism from CHARLY_STAGE_PARALLELISM = %d, want 9", cli.Build.StageParallelism)
+	if cli.Build.Concurrency != 0 {
+		t.Errorf("Concurrency = %d, want 0: no environment variable binds it", cli.Build.Concurrency)
 	}
 	if cli.Build.Cache != "registry" {
 		t.Errorf("Cache from CHARLY_BUILD_CACHE = %q, want registry", cli.Build.Cache)
+	}
+}
+
+// TestBuildGrammar_RequestThreadsConcurrency: the parsed `--concurrency` / `--action-concurrency`
+// reach the spec.BuildRequest build:box receives as Concurrency / ActionConcurrency (the per-build
+// overrides of section.build, DESIGN D-STORE-15), beside every other flag.
+func TestBuildGrammar_RequestThreadsConcurrency(t *testing.T) {
+	var g buildGrammar
+	if _, err := parseLeaf("build", &g, []string{"--concurrency", "3", "--action-concurrency", "5", "--cache", "none", "--push"}); err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	req := g.request([]string{"app"}, "2026.100.0000", "/proj")
+	want := spec.BuildRequest{Boxes: []string{"app"}, Tag: "2026.100.0000", Dir: "/proj", Cache: "none", Push: true, Concurrency: 3, ActionConcurrency: 5}
+	if !reflect.DeepEqual(req, want) {
+		t.Fatalf("request = %+v\nwant      %+v", req, want)
+	}
+}
+
+// TestBuildGrammar_UndefinedConcurrencyFlagsRejected: `--jobs` and `--stage-parallelism` are not
+// flags of the grammar (DESIGN D-STORE-15 names the two concurrency overrides, `--concurrency` and
+// `--action-concurrency`), so each fails AT THE FLAG rather than being silently accepted.
+func TestBuildGrammar_UndefinedConcurrencyFlagsRejected(t *testing.T) {
+	for _, flag := range []string{"--jobs", "--stage-parallelism"} {
+		var g buildGrammar
+		if _, err := parseLeaf("build", &g, []string{flag, "2"}); err == nil {
+			t.Errorf("%s parsed; a flag the grammar does not define must be rejected", flag)
+		}
 	}
 }
 
@@ -278,7 +357,7 @@ func TestBuildGrammar_Parse_MinimalArgs(t *testing.T) {
 	if g.Tag != "" || g.Platform != "" || g.Cache != "" {
 		t.Errorf("string flags = %+v, want all empty", g)
 	}
-	if g.Jobs != 0 || g.StageParallelism != 0 {
+	if g.Concurrency != 0 || g.ActionConcurrency != 0 {
 		t.Errorf("int flags = %+v, want all zero", g)
 	}
 }
@@ -311,5 +390,20 @@ func TestSortedLabelKeys_FiltersToContractUnlessAll(t *testing.T) {
 	}
 	if got := sortedLabelKeys(labels, true); !reflect.DeepEqual(got, []string{"ai.opencharly.box", "ai.opencharly.init", "maintainer"}) {
 		t.Errorf("all keys = %v", got)
+	}
+}
+
+// TestNewProjectGrammar_NextStepsNameBuild: the next steps `box new project` prints add the box
+// with its package formats, so a reader who copies them gets a box that generates.
+func TestNewProjectGrammar_NextStepsNameBuild(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "proj")
+	var runErr error
+	_, stderr := captureStdioForLabels(t, func() { runErr = (&newProjectGrammar{Dir: dir}).Run() })
+	if runErr != nil {
+		t.Fatalf("new project: %v", runErr)
+	}
+	want := "charly -C " + dir + " box new box my-box --base quay.io/fedora/fedora:43 --build rpm --candy my-candy"
+	if !strings.Contains(stderr, want) {
+		t.Errorf("next steps do not print %q:\n%s", want, stderr)
 	}
 }

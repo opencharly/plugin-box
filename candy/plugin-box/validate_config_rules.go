@@ -1,20 +1,16 @@
 package box
 
-// validate_config_rules.go — the PURE raw-config validate rules relocated out of charly core
-// (K3-W2, task #13, orchestrator ruling 3(b)): validateBuildAndDistro / validateBoxBaseFrom /
-// validateMergeConfig / validateBuildTunables / validateBuilderRefs operate ONLY on plain
-// *spec.Config / spec.BoxConfig / *spec.DistroConfig / *spec.BuilderConfig — no CUE, no registry,
-// no host-only dependency — so they move here VERBATIM, and this plugin now self-loads the raw
-// config itself via the hoisted sdk/loaderkit.LoadUnifiedViaExecutor witness (the SAME canonical
-// plugin-side loader candy/plugin-build/plugin-vm/plugin-fleet already share, K3-W2 unit 2) instead
-// of receiving it from the host's (now-slimmed) "validate-project-checks" seam.
+// validate_config_rules.go — the pure raw-config validate rules. validateBuildAndDistro /
+// validateBoxBaseFrom / validateBuilderRefs read only plain *spec.Config / spec.BoxConfig /
+// *spec.DistroConfig / *spec.BuilderConfig — no CUE, no registry, no host-only dependency — and this
+// plugin self-loads that raw config through sdk/loaderkit.LoadUnifiedViaExecutor, the plugin-side
+// loader candy/plugin-build, plugin-vm and plugin-fleet share. The CUE-schema-conformance pair and
+// the remote-candy check live in validate_schema_rules.go, so the whole `charly box validate` rule
+// set runs plugin-side and the host answers only the registry question ("validate-word-sets").
 //
-// The CUE-schema-conformance pair and the remote-candy check followed them in K-wave 2 cone R1
-// unit B — see validate_schema_rules.go, which records why the two reasons this file's header used
-// to give for keeping them host-side ("they need the host's spliced cross-plugin CUE schema" and
-// "no executor-backed RefsCollectSeams bridge exists") were both already false when written. So the
-// whole `charly box validate` rule set runs plugin-side now, and the fat "validate-project-checks"
-// HostBuild seam is gone; the host answers only the registry question ("validate-word-sets").
+// How a machine builds and what it keeps live in the local document's `section:` (DESIGN
+// D-STORE-15/16), which CUE types (spec/schema/section.cue). The schema is the one place those
+// ranges are stated, so no rule here restates one (D-SCH-1).
 
 import (
 	"context"
@@ -90,8 +86,6 @@ func runRawConfigChecks(cfg *spec.Config, distroCfg *spec.DistroConfig, builderC
 		validateBuildAndDistro(cfg, distroCfg, errs)
 	}
 	validateBoxBaseFrom(cfg, spec.ResolveOpts{}, errs)
-	validateMergeConfig(cfg, errs)
-	validateBuildTunables(cfg, errs)
 	if builderCfg != nil {
 		validateBuilderRefs(cfg, builderCfg, errs)
 	}
@@ -144,66 +138,11 @@ func validateBuildAndDistro(cfg *spec.Config, distroCfg *spec.DistroConfig, errs
 		}
 	}
 
-	validateBuild("defaults", cfg.Defaults.Build)
 	for name, img := range cfg.EachBox {
 		if !img.IsEnabled() {
 			continue
 		}
 		validateBuild(fmt.Sprintf("box %q", name), img.Build)
-	}
-}
-
-// validMergeConfigCacheModes is the allow-list for defaults.cache / image.cache (the plugin-side
-// copy of charly/validate.go's validBuildCacheModes — R3-fine, a pure static map duplicated across
-// the module boundary, same class as the levenshtein/findSimilarName helpers this file's siblings
-// already copy verbatim).
-var validMergeConfigCacheModes = map[string]bool{
-	"": true, "image": true, "registry": true, "gha": true, "none": true,
-}
-
-// validateMergeConfig validates merge configuration. Relocated VERBATIM from charly/validate.go
-// (K3-W2).
-func validateMergeConfig(cfg *spec.Config, errs *spec.ValidationError) {
-	if m := cfg.Defaults.Merge; m != nil && m.MaxMB < 0 {
-		errs.Add("defaults: merge max_mb must be > 0, got %d", m.MaxMB)
-	}
-}
-
-// validateBuildTunables validates the build-speed knobs on defaults: and any image entry.
-// Relocated VERBATIM from charly/validate.go (K3-W2).
-func validateBuildTunables(cfg *spec.Config, errs *spec.ValidationError) {
-	check := func(name string, ic spec.BoxConfig) {
-		if ic.Jobs != nil && *ic.Jobs < 1 {
-			errs.Add("%s: jobs must be >= 1, got %d", name, *ic.Jobs)
-		}
-		if ic.StageParallelism != nil && *ic.StageParallelism < 0 {
-			errs.Add("%s: stage_parallelism must be >= 0, got %d", name, *ic.StageParallelism)
-		}
-		if ic.StageParallelismCap != nil && *ic.StageParallelismCap < 1 {
-			errs.Add("%s: stage_parallelism_cap must be >= 1, got %d", name, *ic.StageParallelismCap)
-		}
-		if !validMergeConfigCacheModes[ic.Cache] {
-			errs.Add("%s: cache must be one of image|registry|gha|none, got %q", name, ic.Cache)
-		}
-		for i, p := range ic.ContextIgnore {
-			if strings.TrimSpace(p) == "" {
-				errs.Add("%s: context_ignore[%d] must not be empty", name, i)
-			}
-		}
-		if ic.KeepImages != nil && *ic.KeepImages < 0 {
-			errs.Add("%s: keep_images must be >= 0 (0 = disabled), got %d", name, *ic.KeepImages)
-		}
-		if ic.KeepCheckRuns != nil && *ic.KeepCheckRuns < 0 {
-			errs.Add("%s: keep_check_runs must be >= 0 (0 = disabled), got %d", name, *ic.KeepCheckRuns)
-		}
-	}
-
-	check("defaults", cfg.Defaults)
-	for name, img := range cfg.EachBox {
-		if !img.IsEnabled() {
-			continue
-		}
-		check(fmt.Sprintf("box %q", name), img)
 	}
 }
 
@@ -214,19 +153,6 @@ func validateBuildTunables(cfg *spec.Config, errs *spec.ValidationError) {
 // M/B-clause reason. Kind-blind: builder/build TYPE words are checked against the runtime builder
 // vocab, no kind switch.
 func validateBuilderRefs(cfg *spec.Config, builderCfg *spec.BuilderConfig, errs *spec.ValidationError) {
-	for typ, builder := range cfg.Defaults.Builder {
-		if !builderCfg.ValidBuilderType(typ) {
-			errs.Add("defaults.builder: build type %q is not valid (known builders: %s)", typ, strings.Join(builderCfg.BuilderNames(), ", "))
-		}
-		if builder != "" {
-			builderImg, _, exists := cfg.ResolveBoxRef(builder)
-			if !exists {
-				errs.Add("defaults.builder.%s: box %q not found", typ, builder)
-			} else if !builderImg.IsEnabled() {
-				errs.Add("defaults.builder.%s: box %q is disabled", typ, builder)
-			}
-		}
-	}
 	for boxName, img := range cfg.EachBox {
 		if !img.IsEnabled() {
 			continue
