@@ -12,6 +12,7 @@ import (
 	"github.com/opencharly/sdk/kit"
 	pb "github.com/opencharly/spec/proto"
 	"github.com/opencharly/spec/spec"
+	"gopkg.in/yaml.v3"
 )
 
 // TestNewMeta_DeclaresNestedCommands proves Describe advertises exactly the twelve nested
@@ -111,6 +112,43 @@ func TestNewGrammar_Parse(t *testing.T) {
 	}
 	if _, err := parser.Parse([]string{"box", "my-box", "--base", "quay.io/fedora/fedora:43"}); err == nil {
 		t.Error("new box without --build parsed; --build must be required")
+	}
+}
+
+// TestNewBoxGrammar_RunWritesBuild: `box new box --build deb,rpm` writes the formats into the
+// box's own file, so the box it scaffolds names its package formats.
+func TestNewBoxGrammar_RunWritesBuild(t *testing.T) {
+	dir := t.TempDir()
+	if err := kit.ScaffoldProject(dir); err != nil {
+		t.Fatalf("ScaffoldProject: %v", err)
+	}
+	t.Chdir(dir)
+	var g newGrammar
+	parser, err := kong.New(&g, kong.Exit(func(int) {}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	kctx, err := parser.Parse([]string{"box", "my-box", "--base", "quay.io/fedora/fedora:43", "--build", "deb,rpm"})
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if err := kctx.Run(); err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "box", "my-box", "charly.yml"))
+	if err != nil {
+		t.Fatalf("read the box file: %v", err)
+	}
+	var doc map[string]struct {
+		Candy struct {
+			Build []string `yaml:"build"`
+		} `yaml:"candy"`
+	}
+	if err := yaml.Unmarshal(raw, &doc); err != nil {
+		t.Fatalf("parse the box file: %v\n%s", err, raw)
+	}
+	if got, want := doc["my-box"].Candy.Build, []string{"deb", "rpm"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("my-box build = %v, want %v\n%s", got, want, raw)
 	}
 }
 

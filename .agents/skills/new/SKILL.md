@@ -79,7 +79,7 @@ charly -C ~/my-project box new box hello \
 #               - tmux
 ```
 
-Flags: `--base` (required — URL or name of another box), `--build` (required — the comma-separated package formats the box builds with, e.g. `rpm`, `deb`, `pac`, `apk`), `--candy` (optional comma-separated candy names). Existing `charly.yml` comments + key order are preserved.
+Flags: `--base` (required — URL or name of another box), `--build` (required — the comma-separated package formats the box builds with, e.g. `rpm`, `deb`, `pac`), `--candy` (optional comma-separated candy names). Existing `charly.yml` comments + key order are preserved.
 
 ### `charly box new candy <name>`
 

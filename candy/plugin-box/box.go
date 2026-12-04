@@ -601,7 +601,7 @@ func (c *newProjectGrammar) Run() error {
 type newBoxGrammar struct {
 	Name    string   `arg:"" help:"Name for the new box entry"`
 	Base    string   `name:"base" required:"" help:"Base image (URL like quay.io/... or another box name)"`
-	Build   []string `name:"build" required:"" sep:"," help:"Comma-separated package formats the box builds with (rpm, deb, pac, apk, ...)"`
+	Build   []string `name:"build" required:"" sep:"," help:"Comma-separated package formats the box builds with (rpm, deb, pac, ...)"`
 	Candies []string `name:"candy" sep:"," help:"Comma-separated list of candy names to include"`
 }
 
