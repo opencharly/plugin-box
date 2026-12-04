@@ -59,7 +59,7 @@ The JSON output includes:
 | `platforms` | Target platforms (e.g., `linux/amd64`, `linux/arm64`) |
 | `registry` | Container registry for push |
 | `tags` | Image tags |
-| `builder` | Build-type → builder-image map (e.g. `{"pixi": "fedora-builder"}`) — resolved from image → base → defaults |
+| `builder` | Build-type → builder-image map (e.g. `{"pixi": "fedora-builder"}`) — resolved from image → base |
 | `builds` | Builder capabilities this image declares (e.g. `[pixi, npm, cargo, aur]`) — not inherited |
 | `volumes` | Declared volumes from layers |
 | `distro` | Distro identity tags |

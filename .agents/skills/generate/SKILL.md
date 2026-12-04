@@ -63,7 +63,7 @@ For each layer, `deploykit.Generator.WriteCandySteps` (relocated from `charly/ge
 ```
 1. Comment header:    # Layer: <name>
 2. ENV from `var:` + ARG TARGETARCH + ENV ARCH=${TARGETARCH} (once per layer)
-3. Package install (rpm/deb/pac/aur/apk) — always USER root
+3. Package install (rpm/deb/pac/aur) — always USER root
 4. tasks: iterated in author order:
    a. Resolve ${VAR} in non-verbatim fields
    b. Determine user: (default root)
@@ -94,10 +94,9 @@ error. The distinction that matters is *resolved but unrenderable* versus *nothi
 
 Two authoring consequences:
 
-- **A box inherits `defaults.build:` when it declares no `build:`.** A box on an Alpine base
-  with no `build:` took `[rpm]`, so the cascade resolved its packages correctly and then had
-  no rpm template in the alpine distro to render them with. Declare `build:` on any box whose
-  base is not the project default's family.
+- **Declare `build:` on any box whose base is not the family its packages are written for.**
+  A box on a Debian base whose build list names `rpm` has its packages resolved by the cascade
+  and then no rpm template in the debian distro to render them with.
 - **Check a template function against `buildkit.TemplateFuncs` before using it.** The set is
   twelve: `anyRepoHasURL`, `cacheMounts`, `cacheMountsAuto`, `cacheMountsOwned`,
   `default`, `hasSuffix`, `join`, `printf`, `quote`, `replace`, `shquote`, `splitFirst`.

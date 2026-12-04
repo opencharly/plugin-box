@@ -15,11 +15,8 @@ import (
 //
 // Every `.agents/skills/<verb>/SKILL.md` in this repo is published VERBATIM into the
 // opencharly/marketplace corpus, and every harness loads that corpus. A body that documents a flag
-// this plugin's grammar does not define therefore publishes a command that fails AT THE FLAG.
-// Two spellings have carried that class into the corpus: `--platform`, deleted from the pull
-// grammar (opencharly/plugin-box#40) while the body still documented it, and the inner-concurrency
-// flag, whose contract spelling (`--stage-parallelism` / `CHARLY_STAGE_PARALLELISM`) the grammar
-// did not accept until this cutover (opencharly/plugin-box#65).
+// this plugin's grammar does not define therefore publishes a command that fails AT THE FLAG, and
+// this control turns that into a test failure in the repo that owns both the body and the grammar.
 //
 // The control reads each body from the SAME path the corpus generator reads it from, and asserts
 // that the surface the body presents for its OWN command is one this plugin's Kong grammar
@@ -421,8 +418,8 @@ func TestSkillDocCoverageIsEffective(t *testing.T) {
 	if err != nil {
 		t.Fatalf("coverage: %v", err)
 	}
-	if !slices.Contains(uncovered, "extra") {
-		t.Fatalf("the coverage check did not report the uncovered body: %v", uncovered)
+	if !slices.Contains(uncovered, "extra") || len(stale) != 0 {
+		t.Fatalf("the coverage check did not report exactly the uncovered body: uncovered=%v stale=%v", uncovered, stale)
 	}
 
 	// A case names a body that is not there: the check must say that too.
@@ -431,8 +428,8 @@ func TestSkillDocCoverageIsEffective(t *testing.T) {
 	if err != nil {
 		t.Fatalf("coverage: %v", err)
 	}
-	if !slices.Contains(stale, "absent") {
-		t.Fatalf("the coverage check did not report the stale case: %v", stale)
+	if !slices.Contains(stale, "absent") || len(uncovered) != 0 {
+		t.Fatalf("the coverage check did not report exactly the stale case: stale=%v uncovered=%v", stale, uncovered)
 	}
 }
 

@@ -68,10 +68,9 @@ func validateCandyDAG(vc *vctx, e *vErr) {
 // opencharly/sdk#608): every builder a resolved candy needs on the box must be routed in the box's
 // resolved builder map. One rule, so validate and build can never disagree about a builder.
 //
-// NOTE (task #60): the defaults.builder + per-box builder/produce REFERENCE checks (cfg.Defaults.Builder,
-// ValidBuilderType, and the namespace-aware resolveBoxRef existence/capability lookups) are host-coupled
-// — neither cfg.Defaults nor the namespace resolver is carried on the envelope — so they stay host-side
-// and are NOT ported here. Listed in the report.
+// The per-box builder/produce REFERENCE checks (ValidBuilderType and the box-ref existence/capability
+// lookups) read the RAW config, which the envelope does not carry: they run in validateBuilderRefs
+// (validate_config_rules.go) over the config runValidateEngine self-loads.
 func validateBuilders(vc *vctx, e *vErr) {
 	if vc.env == nil {
 		return

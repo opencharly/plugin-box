@@ -10,7 +10,7 @@ Invoked as `charly box build`. See `/charly-image:image` for the family overview
 
 ## Overview
 
-`charly box build` generates Containerfiles from `charly.yml` and layer definitions, then builds images in dependency order with **BuildKit**, charly's only image builder. Images at the same dependency level are built in parallel (up to `--jobs` concurrent builds).
+`charly box build` generates Containerfiles from `charly.yml` and layer definitions, then builds images in dependency order with **BuildKit**, charly's only image builder. Images at the same dependency level are built in parallel (up to `--concurrency` boxes at once).
 
 **Mode purity**: `charly box build` reads `charly.yml` only. `charly.yml` is never read during build — this is enforced by `LoadConfig` in `charly/loader_threaded.go` (it reads the PROJECT `charly.yml` only and never merges the per-host `charly.yml` overlay — no `MergeDeployOverlay`), to guarantee OCI labels are baked strictly from authored configuration, never from local deploy-time overrides. See `/charly-internals:go` "Mode purity" for the architectural invariant this protects and the bug it prevents.
 
@@ -40,8 +40,8 @@ charly box build --cache registry [image...]         # Registry cache (read+writ
 charly box build --cache image [image...]           # Image cache (read-only, default)
 charly box build --cache gha [image...]             # GitHub Actions cache
 charly box build --no-cache [image...]              # Disable cache entirely
-charly box build --jobs N [image...]                # Max concurrent images per DAG level (0=auto from defaults.jobs, else 4)
-charly box build --stage-parallelism N [image...]    # Max concurrent stages within a single build (0=auto: min(NCPU, defaults.stage_parallelism_cap))
+charly box build --concurrency N [image...]          # Boxes built at once per DAG level (0: section.build.concurrency, else the build plugin's default)
+charly box build --action-concurrency N [image...]   # IR actions of ONE build run at once (0: section.build.action_concurrency, else auto)
 charly box build <image> --include-disabled         # Build an `enabled: false` image without flipping authored config
 charly box build <image> --dev-local-pkg            # EVAL-BED ONLY: build localpkg candies (the charly toolchain) from LOCAL in-dev source, not the published release
 ```
@@ -137,12 +137,12 @@ Each distro may declare a canonical `version:` (`distro.debian.version: "13"`, `
 
 ### The `builder:` name in two places
 
-`builder:` appears in both the embedded build vocabulary (top-level section) and `charly.yml` (per-image map, plus `defaults.builder`). They share the name on purpose — both maps key on the same slot (the build-type name, e.g. `pixi`, `npm`, `cargo`, `aur`):
+`builder:` appears in both the embedded build vocabulary (top-level section) and `charly.yml` (the per-image map). They share the name on purpose — both maps key on the same slot (the build-type name, e.g. `pixi`, `npm`, `cargo`, `aur`):
 
 - the embedded build vocabulary's `builder.pixi` — **definition**: detection rules, stage template, cache mounts for the pixi builder.
 - `charly.yml` `builder.pixi` — **selection**: which image (e.g. `fedora-builder`) to use as the pixi builder for this image.
 
-An image's effective builder map resolves as: `box.builder[type]` → `base_box.builder[type]` → `defaults.builder[type]` → `""`. Self-references (a builder image pointing at itself) are filtered automatically.
+An image's effective builder map resolves as: `box.builder[type]` → `base_box.builder[type]` → `""`. Self-references (a builder image pointing at itself) are filtered automatically.
 
 ### Why one file, not three
 
@@ -164,63 +164,63 @@ cat .build/my-image/Containerfile    # Inspect generated output
 2. Resolve runtime config (there is no build-engine selection: BuildKit is the builder)
 3. Resolve image build order (dependency ordering, grouped by level)
 4. Filter to requested images (and their base dependencies)
-5. For each level: build images in parallel (up to `--jobs` concurrent, default 4)
+5. For each level: build images in parallel (up to `--concurrency` at once)
 6. After all builds: `charly box merge --all` (if `merge.auto` enabled, skipped for `--push`)
 
-## Parallelism: `--jobs` vs `--stage-parallelism`
+## Concurrency: `--concurrency` vs `--action-concurrency`
 
-charly exposes **two** parallelism knobs with distinct meanings:
+charly exposes **two** concurrency knobs with distinct meanings. Both are the MACHINE's, never the
+project's: they live in the build plugin's section of the local (per-host) document,
+`section: {build: …}` (DESIGN D-STORE-15), and a repository's `charly.yml` carries none of them.
 
-| Flag | Env var | `defaults:` key | What it controls |
+| Flag | Env var | `section.build` key | What it controls |
 |---|---|---|---|
-| `--jobs N` | `CHARLY_BUILD_JOBS` | `jobs` | **Outer** concurrency: how many charly-level images to build in parallel within a DAG level (e.g., when `charly box build` rebuilds the whole graph). |
-| `--stage-parallelism N` | `CHARLY_STAGE_PARALLELISM` | `stage_parallelism` (+ `stage_parallelism_cap`) | **Inner** concurrency: how many stages of a *single* multi-stage build run concurrently. It becomes the BuildKit daemon's `[worker.oci] max-parallelism`, applied when the daemon starts. |
+| `--concurrency N` | — | `concurrency` | **Outer** concurrency: how many boxes build at once within a DAG level (e.g., when `charly box build` rebuilds the whole graph). |
+| `--action-concurrency N` | `CHARLY_ACTION_CONCURRENCY` | `action_concurrency` (+ `action_concurrency_limit`) | **Inner** concurrency: how many IR actions of ONE build run at once. It becomes the BuildKit daemon's `[worker.oci] max-parallelism`, applied when the daemon starts. |
 
-Both knobs are **config-driven**: precedence is **CLI flag → env → `defaults:`
-in `charly.yml` → built-in fallback** (4). The inner auto value (when
-`--stage-parallelism` / `CHARLY_STAGE_PARALLELISM` / `defaults.stage_parallelism` are all unset) is
-CPU-proportional, capped at `defaults.stage_parallelism_cap`: `min(NCPU, cap)`.
-The cap is the operative ceiling, and it is the project's own to set. (The 20-run
-race gate required before raising it on a new engine version is recorded in
-opencharly/charly#1084, merged at `v2026.301.1935`.)
+Precedence is **CLI flag (or its env var) → the local document's `section.build` → the build
+plugin's own default**. The inner value is `auto` when nothing sets a count (`action_concurrency:
+auto` says so explicitly): CPU-proportional, capped at `action_concurrency_limit`:
+`min(NCPU, limit)`.
 
 ```yaml
-# charly.yml — defaults: block
-defaults:
-  jobs: 4              # outer: images per DAG level
-  stage_parallelism: 0       # inner: 0 = auto = min(NCPU, stage_parallelism_cap)
-  stage_parallelism_cap: 8   # ceiling for the auto calc
+# the local document (per-host charly.yml) — section.build
+section:
+  build:
+    concurrency: 4                 # outer: boxes per DAG level
+    action_concurrency: auto       # inner: auto = min(NCPU, action_concurrency_limit)
+    action_concurrency_limit: 8    # ceiling for auto
 ```
 
 ```bash
-charly box build <image> --stage-parallelism 16       # fully parallel stages (override)
-CHARLY_STAGE_PARALLELISM=8 charly update <image> --build  # via env
-charly box build <image> --stage-parallelism 1        # fully serialised, worst-case debugging
+charly box build <image> --action-concurrency 16      # fully parallel actions (override)
+CHARLY_ACTION_CONCURRENCY=8 charly update <image> --build  # via env
+charly box build <image> --action-concurrency 1       # fully serialised, worst-case debugging
 ```
 
-Source: `candy/plugin-build/resolve.go` (`resolveDriveStageParallelism`, feeding
-`buildkit.ResolveStageParallelism`; the host-resolved `StageParallelism` value is the
-`MaxParallelism` the drive hands the daemon in `candy/plugin-build/buildkit.go`).
-Covered by `buildkit/build_helpers_test.go` (`TestResolveStageParallelism`). The outer `--jobs` knob and the inner `--stage-parallelism`
-are separate fields so the two semantics don't get conflated.
+Source: `sdk/buildkit/build_helpers.go` (`ResolveActionConcurrency`), covered by
+`buildkit/build_helpers_test.go`. The outer and inner knobs are separate fields so the two
+semantics don't get conflated.
 
-## Build-context excludes (`defaults.context_ignore`)
+## Build-context excludes (`section.build.context_ignore`)
 
 `charly box generate` writes BOTH `.containerignore` and `.dockerignore` at the
 project root from a single source: a built-in baseline (`.git`, `bin`, `charly`,
 `*.md`, plus editor/python/node cache-bust globs) **plus** every entry in
-`defaults.context_ignore`. Both files are generated artifacts (gitignored) — do
-not hand-edit them; add excludes to `defaults.context_ignore` instead.
+`section.build.context_ignore` in the local (per-host) document (DESIGN D-STORE-15). Both files
+are generated artifacts (gitignored) — do not hand-edit them; add excludes to
+`section.build.context_ignore` instead.
 
 ```yaml
-# charly.yml — defaults: block
-defaults:
-  context_ignore:        # heavy dirs never COPYed by any Containerfile
-    - image
-    - .check
-    - output
-    - pkg
-    - tests
+# the local document (per-host charly.yml) — section.build
+section:
+  build:
+    context_ignore:        # heavy dirs never COPYed by any Containerfile
+      - image
+      - .check
+      - output
+      - pkg
+      - tests
 ```
 
 Why it matters: the build context tar is streamed to the engine on **every**
@@ -251,23 +251,28 @@ sources cannot be expressed leaves a stage with no `COPY`, so the build fails na
 path instead of being silently served the project. Source: `sdk/deploykit/candy_stage.go`
 (`emitScratchStage`, `stageConsumed`, `stageSources`).
 
-## Image-tag retention (`defaults.keep_images`)
+## Image-tag retention (`section.operations.retention.image`)
 
 After `charly box build` (push runs excluded), charly prunes **tag rows** within each
-`ai.opencharly.box` group, keeping the newest `defaults.keep_images` **distinct
+`ai.opencharly.box` group, keeping the newest `retention.image` **distinct
 images** and at most that same number of tags of each — except for rows the engine
 refuses to date, which are never removed **however many tags their image wears**, so
 the per-image cap binds datable rows only. A *distinct image* is a distinct image
 ID — every tag pointing at one ID is one image, however many tags it wears — so with
-`keep_images: 3`, four images carrying one tag each lose the oldest, while one image
+`image: 3`, four images carrying one tag each lose the oldest, while one image
 carrying six datable tags keeps three of them.
+
+A local document whose `section:` cannot be read fails `charly box build` before it builds. A
+prune that fails after the build — the engine refuses it, or the call to it fails — fails the
+command with `box build: retention prune: <cause>`; the image is built, and `charly clean`
+prunes what the build left once the cause is fixed.
 
 **Which verb reclaims what.** The post-build pass cannot remove an image's LAST tag,
 so it never reclaims a *distinct image* — only surplus tags of images that wear
 several. `charly box build` holds the build-activity lock across its own prune, so
 that prune always observes a live build and the last-tag guard always engages. The
 distinct-image budget above is therefore enforced by `charly clean`, and a project
-that only ever builds will accumulate distinct images past `keep_images` without any
+that only ever builds will accumulate distinct images past `retention.image` without any
 surface reporting it.
 
 **Tag rows, not "CalVer tags":** a row is exempted from removal only when it has
@@ -279,11 +284,11 @@ tag, so it is a normal removal candidate rather than an excluded one.
 have already committed to:
 
 ```bash
-charly clean --keep 3 --images --dry-run   # what keep_images: 3 WOULD remove
+charly clean --keep 3 --images --dry-run   # what retention.image: 3 WOULD remove
 ```
 
 `--keep` supplies the budget on the command line, so this answers the question while
-`defaults.keep_images` is still absent — with the key unset, retention is disabled and a
+`retention.image` is still absent — with the count unset, retention is disabled and a
 plain `charly clean --dry-run` correctly shows nothing, which is not the preview you
 want. The count that surprises people is **tag rows, not images**.
 
@@ -304,11 +309,17 @@ false of the second.
 Images referenced by a running container are skipped, and removal runs without `-f` as a
 backstop (`charly clean` owns the prune; never call the engine's prune directly).
 
+What every pruning command keeps is the MACHINE's: the operations plugin's section of the local
+(per-host) document, `section: {operations: {retention: …}}` (DESIGN D-STORE-16), never a
+repository's `charly.yml`.
+
 ```yaml
-# charly.yml — defaults:
-defaults:
-  keep_images: 3   # newest distinct images per box, and at most 3 tags of each;
-                   # 0 (or absent) disables
+# the local document (per-host charly.yml) — section.operations
+section:
+  operations:
+    retention:
+      image: 3     # newest distinct images per box, and at most 3 tags of each;
+                   # absent disables
 ```
 
 This stops the iterative-build tag accumulation that otherwise reclaims
@@ -331,9 +342,10 @@ CHARLY_BUILD_CACHE=registry charly box build         # Via environment variable
 ```
 
 The default cache mode is also config-driven: precedence is `--cache` →
-`CHARLY_BUILD_CACHE` → `defaults.cache` in `charly.yml` → auto (`image` for local
-builds, `registry` for `--push`). Set `defaults.cache: image` to make the
-read-only registry cache the project default without per-invocation flags.
+`CHARLY_BUILD_CACHE` → `section.build.cache` in the local (per-host) document (DESIGN
+D-STORE-15) → auto (`image` for local builds, `registry` for `--push`). Set
+`section: {build: {cache: image}}` to make the read-only registry cache this machine's default
+without per-invocation flags.
 
 ## CalVer-only tagging (no `:latest`)
 
@@ -428,14 +440,18 @@ charly box merge <image> --max-mb 512      # Custom per-layer threshold
 charly box merge <image> --max-total-mb 4096  # Custom total image size limit
 ```
 
-Configure in charly.yml:
+Configure on the box, a `candy:` node carrying `base:` (spec `schema/box.cue`, `#Box.merge` →
+`#BoxMerge`):
 
 ```yaml
-defaults:
-  merge:
-    auto: true        # Auto-merge after builds
-    max_mb: 128       # Max merged layer size (MB)
-    max_total_mb: 0   # Max total image size for merge (0 = no limit)
+my-image:
+  candy:
+    base: quay.io/fedora/fedora:43
+    build: [rpm]
+    merge:
+      auto: true        # Auto-merge after builds
+      max_mb: 128       # Max merged layer size (MB)
+      max_total_mb: 0   # Max total image size for merge (0 = no limit)
 ```
 
 CLI flags `--max-mb` and `--max-total-mb` override `charly.yml`. `auto` is only used by `charly box merge --all` to select which images to merge; `charly box merge <image>` always merges regardless. `max_total_mb` controls whether large images skip merging entirely (the merge process decompresses layers in memory). Set to `0` to disable (default), or a positive value like `2048` to cap on low-memory CI runners.
@@ -598,7 +614,7 @@ file from the index and discards any other uncommitted work it holds.
 
 - `/charly-image:layer` -- Layer definitions that get built
 - `/charly-check:check` -- Tests are embedded as `ai.opencharly.description` OCI label at build time; LABEL-at-end optimization (see Cache Efficiency above) makes test edits cheap.
-- `/charly-core:charly-update` -- `charly update <image> --build` invokes `BuildCmd.Run` and picks up the same `--jobs` cap and stale-`:latest` caveat
+- `/charly-core:charly-update` -- `charly update <image> --build` runs the same build and picks up the same `--concurrency` cap
 - `/charly-vm:vm` -- Building bootc disk images (`charly vm build`)
 - `/charly-core:charly-config` -- Engine configuration
 - `/charly-automation:enc` -- Encrypted-volume restart path interacts with the `--build` flow (`charly config mount` short-circuit means builds can restart services without touching the keyring)
