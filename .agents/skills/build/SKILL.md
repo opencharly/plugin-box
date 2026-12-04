@@ -440,11 +440,14 @@ charly box merge <image> --max-mb 512      # Custom per-layer threshold
 charly box merge <image> --max-total-mb 4096  # Custom total image size limit
 ```
 
-Configure in charly.yml:
+Configure on the box, a `candy:` node carrying `base:` (spec `schema/box.cue`, `#Box.merge` →
+`#BoxMerge`):
 
 ```yaml
 my-image:
-  box:
+  candy:
+    base: quay.io/fedora/fedora:43
+    build: [rpm]
     merge:
       auto: true        # Auto-merge after builds
       max_mb: 128       # Max merged layer size (MB)

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/alecthomas/kong"
@@ -389,5 +390,20 @@ func TestSortedLabelKeys_FiltersToContractUnlessAll(t *testing.T) {
 	}
 	if got := sortedLabelKeys(labels, true); !reflect.DeepEqual(got, []string{"ai.opencharly.box", "ai.opencharly.init", "maintainer"}) {
 		t.Errorf("all keys = %v", got)
+	}
+}
+
+// TestNewProjectGrammar_NextStepsNameBuild: the next steps `box new project` prints add the box
+// with its package formats, so a reader who copies them gets a box that generates.
+func TestNewProjectGrammar_NextStepsNameBuild(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "proj")
+	var runErr error
+	_, stderr := captureStdioForLabels(t, func() { runErr = (&newProjectGrammar{Dir: dir}).Run() })
+	if runErr != nil {
+		t.Fatalf("new project: %v", runErr)
+	}
+	want := "charly -C " + dir + " box new box my-box --base quay.io/fedora/fedora:43 --build rpm --candy my-candy"
+	if !strings.Contains(stderr, want) {
+		t.Errorf("next steps do not print %q:\n%s", want, stderr)
 	}
 }
