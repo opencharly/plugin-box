@@ -340,7 +340,9 @@ func dispatchBuild(hc *hostClient, args []string) error {
 	// .build/_candy dirs down to the local document's retention.image, via verb:retention, under the
 	// lock held above.
 	if !req.Push {
-		pruneAfterBuild(hc, req.Dir)
+		if err := pruneAfterBuild(hc, req.Dir); err != nil {
+			return fmt.Errorf("box build: retention prune: %w", err)
+		}
 	}
 	return nil
 }
@@ -402,52 +404,42 @@ func acquireBuildActivityLock(calver string) (func() error, error) {
 }
 
 // pruneAfterBuild runs the post-build retention prune via verb:retention (BuildPrune scope: tag
-// retention + stale .build/_candy staging dirs). Best-effort, warn-only. What it keeps is the local
-// document's `section.operations.retention` (DESIGN D-STORE-16: "Every command that prunes reads
-// that one section"), read through kit.LocalRetention — the SAME read `charly clean` and
-// candy/plugin-check's post-run prune hook make. A document that sets no image count keeps the
-// image category disabled, exactly as the retention engine treats an absent count.
-// retainedImages is the image count a retention keeps (0 when it sets none — the disabled category).
-func retainedImages(r *spec.Retention) int {
-	if r == nil || r.Image == nil {
-		return 0
-	}
-	return *r.Image
-}
-
-func pruneAfterBuild(hc *hostClient, dir string) {
+// retention + stale .build/_candy staging dirs). What it keeps is the local document's
+// `section.operations.retention` (DESIGN D-STORE-16: "Every command that prunes reads that one
+// section"), read through kit.LocalRetention — the SAME read `charly clean` and candy/plugin-check's
+// post-run prune hook make. A document that sets no image count keeps the image category disabled,
+// exactly as the retention engine treats an absent count. Every failure is returned: an unreadable
+// local document or a failed prune fails the build command, so a misconfigured section is never
+// read as "nothing set" and never hidden behind a passing exit.
+func pruneAfterBuild(hc *hostClient, dir string) error {
 	retention, err := kit.LocalRetention(hc.ctx)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Warning: image retention prune: %v\n", err)
-		return
+		return err
 	}
 	reqJSON, err := json.Marshal(spec.RetentionRequest{Dir: dir, BuildPrune: true, Retention: retention})
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Warning: image retention prune: %v\n", err)
-		return
+		return err
 	}
 	resJSON, err := hc.exec.InvokeProvider(hc.ctx, "verb", "retention", sdk.OpRun, reqJSON, nil, sdk.InvokeProviderOpts{})
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Warning: image retention prune: %v\n", err)
-		return
+		return err
 	}
 	var reply spec.RetentionReply
 	if len(resJSON) > 0 {
-		if uerr := json.Unmarshal(resJSON, &reply); uerr != nil {
-			fmt.Fprintf(os.Stderr, "Warning: image retention prune: %v\n", uerr)
-			return
+		if err := json.Unmarshal(resJSON, &reply); err != nil {
+			return fmt.Errorf("decode reply: %w", err)
 		}
 	}
 	if reply.Error != "" {
-		fmt.Fprintf(os.Stderr, "Warning: image retention prune: %s\n", reply.Error)
-		return
+		return fmt.Errorf("%s", reply.Error)
 	}
 	if len(reply.ImageRefs) > 0 {
-		fmt.Fprintf(os.Stderr, "Pruned %d old image tag(s) (retention.image=%d)\n", len(reply.ImageRefs), retainedImages(retention))
+		fmt.Fprintf(os.Stderr, "Pruned %d old image tag(s)\n", len(reply.ImageRefs))
 	}
 	if len(reply.BuildDirs) > 0 {
 		fmt.Fprintf(os.Stderr, "Pruned %d build-staging dir(s) under .build/_candy\n", len(reply.BuildDirs))
 	}
+	return nil
 }
 
 // --- box labels ---

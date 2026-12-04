@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"google.golang.org/grpc"
@@ -19,7 +20,8 @@ import (
 // interface: the prune must not reach one.
 type retentionCapture struct {
 	pb.ExecutorServiceClient
-	reqs []spec.RetentionRequest
+	reqs  []spec.RetentionRequest
+	reply string // the reply JSON; empty answers {}
 }
 
 func (c *retentionCapture) InvokeProvider(_ context.Context, in *pb.InvokeProviderRequest, _ ...grpc.CallOption) (*pb.InvokeReply, error) {
@@ -31,6 +33,9 @@ func (c *retentionCapture) InvokeProvider(_ context.Context, in *pb.InvokeProvid
 		return nil, err
 	}
 	c.reqs = append(c.reqs, req)
+	if c.reply != "" {
+		return &pb.InvokeReply{ResultJson: []byte(c.reply)}, nil
+	}
 	return &pb.InvokeReply{ResultJson: []byte(`{}`)}, nil
 }
 
@@ -46,7 +51,9 @@ func TestPruneAfterBuild_SendsLocalRetention(t *testing.T) {
 	capture := &retentionCapture{}
 	hc := &hostClient{ctx: context.Background(), exec: exec.NewInProcExecutor(capture)}
 
-	pruneAfterBuild(hc, dir)
+	if err := pruneAfterBuild(hc, dir); err != nil {
+		t.Fatalf("no local document: %v", err)
+	}
 	if len(capture.reqs) != 1 {
 		t.Fatalf("no local document: want 1 retention request, got %d", len(capture.reqs))
 	}
@@ -57,7 +64,9 @@ func TestPruneAfterBuild_SendsLocalRetention(t *testing.T) {
 	if err := os.WriteFile(doc, []byte("section: {operations: {retention: {image: 3, check_run: 5}}}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	pruneAfterBuild(hc, dir)
+	if err := pruneAfterBuild(hc, dir); err != nil {
+		t.Fatalf("local document: %v", err)
+	}
 	if len(capture.reqs) != 2 {
 		t.Fatalf("want 2 retention requests, got %d", len(capture.reqs))
 	}
@@ -67,10 +76,10 @@ func TestPruneAfterBuild_SendsLocalRetention(t *testing.T) {
 	}
 }
 
-// TestPruneAfterBuild_WrongShapeSectionSkipsPrune: a local document whose `section:` is not a
-// mapping is an error, never "nothing set" (kit.LocalSection), so the prune warns and sends NO
-// request rather than pruning under a retention it could not read.
-func TestPruneAfterBuild_WrongShapeSectionSkipsPrune(t *testing.T) {
+// TestPruneAfterBuild_WrongShapeSectionFails: a local document whose `section:` is not a mapping is
+// an error, never "nothing set" (kit.LocalSection), so the prune returns it and sends NO request
+// rather than pruning under a retention it could not read.
+func TestPruneAfterBuild_WrongShapeSectionFails(t *testing.T) {
 	doc := filepath.Join(t.TempDir(), "charly.yml")
 	t.Setenv(spec.DeployConfigEnv, doc)
 	if err := os.WriteFile(doc, []byte("section: [not, a, mapping]\n"), 0o600); err != nil {
@@ -78,21 +87,37 @@ func TestPruneAfterBuild_WrongShapeSectionSkipsPrune(t *testing.T) {
 	}
 	capture := &retentionCapture{}
 	hc := &hostClient{ctx: context.Background(), exec: exec.NewInProcExecutor(capture)}
-	pruneAfterBuild(hc, t.TempDir())
+	err := pruneAfterBuild(hc, t.TempDir())
+	if err == nil || !strings.Contains(err.Error(), "section") {
+		t.Fatalf("an unreadable section must fail the prune, got err=%v", err)
+	}
 	if len(capture.reqs) != 0 {
-		t.Fatalf("an unreadable section must skip the prune, got %d request(s): %+v", len(capture.reqs), capture.reqs)
+		t.Fatalf("an unreadable section must send no request, got %d: %+v", len(capture.reqs), capture.reqs)
 	}
 }
 
-// TestRetainedImages covers the count the prune reports.
-func TestRetainedImages(t *testing.T) {
-	if got := retainedImages(nil); got != 0 {
-		t.Errorf("nil retention = %d, want 0", got)
+// TestPruneAfterBuild_EngineErrorFails: an error the retention engine reports fails the prune.
+func TestPruneAfterBuild_EngineErrorFails(t *testing.T) {
+	t.Setenv(spec.DeployConfigEnv, filepath.Join(t.TempDir(), "charly.yml"))
+	hc := &hostClient{ctx: context.Background(), exec: exec.NewInProcExecutor(&retentionCapture{reply: `{"error": "engine refused"}`})}
+	if err := pruneAfterBuild(hc, t.TempDir()); err == nil || !strings.Contains(err.Error(), "engine refused") {
+		t.Fatalf("an engine error must fail the prune, got err=%v", err)
 	}
-	if got := retainedImages(&spec.Retention{}); got != 0 {
-		t.Errorf("no image count = %d, want 0", got)
+}
+
+// TestDispatchBuild_PruneErrorFailsTheBuild: `charly box build` returns the post-build prune's
+// error, so a build whose prune fails exits non-zero.
+func TestDispatchBuild_PruneErrorFailsTheBuild(t *testing.T) {
+	t.Setenv("CHARLY_CACHE_HOME", t.TempDir())
+	t.Setenv(spec.DeployConfigEnv, filepath.Join(t.TempDir(), "charly.yml"))
+	t.Chdir(t.TempDir())
+	capture := &retentionCapture{reply: `{"error": "engine refused"}`}
+	hc := &hostClient{ctx: context.Background(), exec: exec.NewInProcExecutor(capture)}
+	err := dispatchBuild(hc, []string{"app"})
+	if err == nil || !strings.Contains(err.Error(), "box build: retention prune: engine refused") {
+		t.Fatalf("a failed prune must fail the build, got err=%v", err)
 	}
-	if got := retainedImages(&spec.Retention{Image: new(4)}); got != 4 {
-		t.Errorf("image 4 = %d, want 4", got)
+	if len(capture.reqs) != 1 {
+		t.Fatalf("want the one post-build retention request, got %d", len(capture.reqs))
 	}
 }

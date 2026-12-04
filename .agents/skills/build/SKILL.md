@@ -262,6 +262,11 @@ ID — every tag pointing at one ID is one image, however many tags it wears —
 `image: 3`, four images carrying one tag each lose the oldest, while one image
 carrying six datable tags keeps three of them.
 
+A local document whose `section:` cannot be read fails `charly box build` before it builds. A
+prune that fails after the build — the engine refuses it, or the call to it fails — fails the
+command with `box build: retention prune: <cause>`; the image is built, and `charly clean`
+prunes what the build left once the cause is fixed.
+
 **Which verb reclaims what.** The post-build pass cannot remove an image's LAST tag,
 so it never reclaims a *distinct image* — only surplus tags of images that wear
 several. `charly box build` holds the build-activity lock across its own prune, so
