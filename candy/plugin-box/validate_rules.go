@@ -80,7 +80,7 @@ func reportCapabilityFault(subject, capStr string, e *vErr) (class, word string,
 	return class, word, false
 }
 
-// validateCandyContents validates each candy has required content + the mandatory ADE plan.
+// validateCandyContents validates each candy has required content, a description and well-formed plan steps.
 func validateCandyContents(vc *vctx, e *vErr) {
 	for name := range vc.models {
 		m := vc.models[name]
@@ -90,7 +90,7 @@ func validateCandyContents(vc *vctx, e *vErr) {
 		// At least one install file, a candy: composition, data, external_builder, a plugin: block,
 		// OR an owned `skill:` node — all legitimately ship no install files. HasInstallFiles is the
 		// core package/manifest/task predicate (NOT the adapter's broad HasContent, which counts
-		// plan steps every ADE candy has), replicated from the envelope. (The candy-body `localpkg:`
+		// the plan steps a candy may carry), replicated from the envelope. (The candy-body `localpkg:`
 		// map is REMOVED — nFPM cutover — so it no longer counts as an install-file source.)
 		//
 		// An owned skill IS install content: charly's generator installs the body of every skill a
@@ -102,23 +102,14 @@ func validateCandyContents(vc *vctx, e *vErr) {
 			e.Add("candy %q: must have at least one install file (candy manifest distro: packages, a builder manifest such as pixi.toml, package.json, Cargo.toml or mise.toml, root.yml, or user.yml), a candy: field, an external_builder:, a plugin: block, or an owned skill: node", name)
 		}
 
-		// ADE is MANDATORY per LOCAL candy: a non-empty description: + a plan: with ≥1 deterministic
-		// check: step. A fetched remote candy is its own repo's concern (v.Remote).
+		// A LOCAL candy states what it is in a non-empty description:, and every plan step it carries
+		// is well-formed. Its check: steps are optional (D-VAL-1): a candy without one is proven by
+		// the checks of the stacks that compose it. A fetched remote candy is its own repo's concern
+		// (v.Remote).
 		if !v.Remote {
-			checkSteps := 0
-			for i := range m.Plan {
-				if m.Plan[i].Check != "" {
-					checkSteps++
-				}
-			}
-			switch {
-			case strings.TrimSpace(v.Description) == "":
-				e.Add("candy %q: missing required `description:` string (ADE is mandatory). See /charly-check:check", name)
-			case len(m.Plan) == 0:
-				e.Add("candy %q: missing required `plan:` list (ADE is mandatory; the spec IS the test). See /charly-check:check", name)
-			case checkSteps == 0:
-				e.Add("candy %q: `plan:` must contain at least one `check:` step so the agentless check has something to verify. See /charly-check:check", name)
-			default:
+			if strings.TrimSpace(v.Description) == "" {
+				e.Add("candy %q: missing required `description:` string. See /charly-check:check", name)
+			} else {
 				for _, issue := range kit.ValidatePlanSteps(v.Description, m.Plan, "candy "+name) {
 					e.Add("%s", issue)
 				}
@@ -868,8 +859,8 @@ func validateBuildTask(candyName string, idx int, t *spec.Op, e *vErr) {
 // --- pure helpers (copied verbatim across the core/plugin module boundary) ---
 
 // candyHasInstallFiles replicates the core Candy.HasInstallFiles predicate from the envelope (package
-// sections / manifests / tasks / extract) — NOT the adapter's broad HasContent (which counts plan
-// steps every ADE candy has, so it would never flag a content-less candy). `extract:` counts: it is a
+// sections / manifests / tasks / extract) — NOT the adapter's broad HasContent (which counts the
+// plan steps a candy may carry, so it would never flag a content-less candy). `extract:` counts: it is a
 // first-class install mechanism (spec/schema/candy.cue #CandyExtract, rendered by
 // sdk/deploykit/candy_stage.go) — a candy that pulls binaries out of another OCI image ships no
 // package/manifest/task files, and agentteams is the first consumer to rely on that.
