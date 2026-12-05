@@ -97,9 +97,12 @@ func validateCandyContents(vc *vctx, e *vErr) {
 		// composed candy owns under the image user's ~/.agents (sdk deploykit skills_install.go,
 		// opencharly/sdk#598), so a candy whose only job is to own skill nodes installs exactly those
 		// bodies. m.Skills is the per-candy ownership the resolve projects (opencharly/spec#254).
+		//
+		// A packaging node is content too: it holds the metadata of charly's own packages and
+		// installs nothing (D-CANDY-11, D-VAL-23).
 		if !candyHasInstallFiles(m, dk, vc.builders()) && len(v.IncludedCandy) == 0 && !dk.HasData() &&
-			!v.IsPlugin && m.ExternalBuilder == "" && len(m.Skills) == 0 {
-			e.Add("candy %q: must have at least one install file (candy manifest distro: packages, a builder manifest such as pixi.toml, package.json, Cargo.toml or mise.toml, root.yml, or user.yml), a candy: field, an external_builder:, a plugin: block, or an owned skill: node", name)
+			!v.IsPlugin && m.ExternalBuilder == "" && len(m.Skills) == 0 && m.Packaging == nil {
+			e.Add("candy %q: must have at least one install file (candy manifest distro: packages, a builder manifest such as pixi.toml, package.json, Cargo.toml or mise.toml, root.yml, or user.yml), a candy: field, an external_builder:, a plugin: block, an owned skill: node, or a packaging: section", name)
 		}
 
 		// A LOCAL candy states what it is in a non-empty description:, and every plan step it carries

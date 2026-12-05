@@ -100,6 +100,7 @@ func runValidateEngine(ctx context.Context, exec *sdk.Executor, dir string, incl
 	vc := newVctx(project)
 	e := &vErr{}
 	runAllValidations(vc, e)
+	validatePackagingNodes(dir, vc, e)
 
 	// ONE raw-config load feeds BOTH the pure raw-config rules and the CUE/remote-candy rules.
 	opts := spec.ResolveOpts{IncludeDisabled: includeDisabled}
