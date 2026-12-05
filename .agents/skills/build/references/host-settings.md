@@ -76,10 +76,9 @@ Each candy that something copies from gets a `FROM scratch AS <candy>` stage, an
 copies from gets **none** — `copy:` steps and `data:` declarations are the only consumers of a
 candy scratch stage. An INLINE candy (declared in the project's root `charly.yml`, with no
 directory of its own) has the **build root** as its directory; it is staged by the exact paths its
-plan names, never with a whole-project `COPY ./ /`. That instruction used to exist and was pruned
-by BuildKit only because nothing referenced it — one `copy:` step would have put `.git`, `.check`
-run logs, `.build` staging and any local secret into the image's build graph, with the
-`context_ignore` denylist as its only protection (`opencharly/sdk#623`). A consumed candy whose
+plan names, never with a whole-project `COPY ./ /`: one `copy:` step from such a stage would put
+`.git`, `.check` run logs, `.build` staging and any local secret into the image's build graph, with
+the `context_ignore` denylist as its only protection. A consumed candy whose
 sources cannot be expressed leaves a stage with no `COPY`, so the build fails naming the missing
 path instead of being silently served the project. Source: `sdk/deploykit/candy_stage.go`
 (`emitScratchStage`, `stageConsumed`, `stageSources`).
@@ -110,8 +109,8 @@ surface reporting it.
 
 **Tag rows, not "CalVer tags":** a row is exempted from removal only when it has
 NEITHER a datable `ai.opencharly.version` label NOR a datable `:YYYY.DDD.HHMM` tag
-(`retention.go`'s guard is an AND). A bed build has a datable label and a non-CalVer
-tag, so it is a normal removal candidate rather than an excluded one.
+(`retention.go`'s guard is an AND). A bed build has a datable label and the tag `<bed>-<calver>`,
+which is not a bare `:YYYY.DDD.HHMM` tag, so it is a normal removal candidate rather than an excluded one.
 
 **Preview before enabling it**, with the value you are considering rather than one you
 have already committed to:

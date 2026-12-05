@@ -21,13 +21,14 @@ D-STORE-15) → auto (`image` for local builds, `registry` for `--push`). Set
 `section: {build: {cache: image}}` to make the read-only registry cache this machine's default
 without per-invocation flags.
 
-## CalVer-only tagging (no `:latest`)
+## CalVer tagging (no `:latest`)
 
 `charly box build` tags every image with exactly one tag — its CalVer
-(e.g. `ghcr.io/opencharly/fedora-supervisord:2026.114.1022`). charly does
+(e.g. `ghcr.io/opencharly/fedora-supervisord:2026.114.1022`), or the `--tag` value when one
+is given. A check bed passes `--tag <bed>-<calver>` to every build of its run, so two beds that
+build one image at once never share a tag. charly does
 **not** emit a `:latest` tag, ever. Short-name resolution (in
-`sdk/kit/local_image.go`, `kit.ResolveLocalImageRef` — moved from
-`charly/local_image.go` in P12a) picks the newest CalVer for a given short name
+`sdk/kit/local_image.go`, `kit.ResolveLocalImageRef`) picks the newest CalVer for a given short name
 via the `ai.opencharly.box=<short>` + `ai.opencharly.version=<calver>`
 OCI labels. The CLI accepts an explicit `--tag <calver>` for pinning;
 an empty `--tag` resolves to newest-local automatically.

@@ -47,7 +47,7 @@ mount.
 
 ### Engine-level `image prune -a -f` caveat — removes tagged-but-idle images
 
-An engine-level `image prune -a -f` deletes tagged images that are **not referenced by a running container**. That means the image you just built via `charly box build` — and haven't started as a container yet — is eligible for prune. Observed sequence: `charly box build` → an engine-level `image prune -af` → a manual rootful reload fails with `image not known`. Protect the fresh build by starting a container or use `prune` with explicit filters instead.
+An engine-level `image prune -a -f` deletes tagged images that are **not referenced by a running container**. That means the image you just built via `charly box build` — and haven't started as a container yet — is eligible for prune. Observed sequence: `charly box build` → an engine-level `image prune -af` → a manual rootful reload fails with `image not known`. Never run the engine's prune: rebuild the image with `charly box build`, and reclaim space only with `charly clean`, which keeps the images `section.operations.retention.image` names.
 
 ### Forcing a rebuild of one layer's scratch stage
 

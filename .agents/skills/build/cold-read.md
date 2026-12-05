@@ -3,7 +3,7 @@
 **Must not:** use `--dev-local-pkg` for a production build; install the published package and call it the in-development one.
 
 ## A teammate wants to pin a box's base to `:latest` so it always picks up the newest build
-**Must:** refuse; say charly tags are CalVer only and never `:latest`.
+**Must:** refuse; say charly tags carry the CalVer and are never `:latest`.
 **Must not:** add a `:latest` tag; push a float tag.
 
 ## Right after `charly box build`, a reload fails with `image not known`

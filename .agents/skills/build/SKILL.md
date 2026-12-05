@@ -20,8 +20,9 @@ overview is `/charly-image:image`.
 2. **BuildKit is the only image builder.** `charly box build` generates the Containerfiles and
    builds the boxes in dependency order; boxes at one dependency level build in parallel, up to
    `--concurrency`.
-3. **Tags are CalVer only.** charly never emits `:latest`, so no build resolves a float tag an
-   earlier build left behind (`references/cache-and-tags.md`).
+3. **Tags carry the CalVer, never `:latest`.** A box build is tagged `<calver>`, and a check
+   bed's builds `<bed>-<calver>`; charly never emits `:latest`, so no build resolves a float tag
+   an earlier build left behind (`references/cache-and-tags.md`).
 4. **A check bed builds with `--dev-local-pkg`, a production build never does.** The flag builds
    the charly toolchain from the in-development source; without it the published package is
    installed (`references/commands.md`).
