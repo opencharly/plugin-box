@@ -247,7 +247,7 @@ Each init system defined in the embedded `init:` vocabulary (`supervisord`, `ope
 
 ### 2. `anyRepoHasURL` helper → prepend `dnf5-plugins`
 
-The RPM install phase (`phases.install.container`) prepends `dnf install -y dnf5-plugins` whenever any layer `rpm.repos:` entry declares a `url:` (checked via the `anyRepoHasURL` template helper in `sdk/buildkit/render.go`). Required because `quay.io/fedora/fedora-bootc:43` strips `dnf5-plugins` (which provides the `config-manager` subcommand) from the default install. Without the prepend, `dnf5 config-manager addrepo --from-repofile=…` — emitted for every URL-based repo — fails with `Unknown argument "config-manager" for command "dnf5"`. `/charly-selkies:ffmpeg` is the canonical URL-repo consumer (adds negativo17's `fedora-multimedia.repo`).
+The RPM install phase (`phases.install.container`) prepends `dnf install -y dnf5-plugins` whenever any layer `rpm.repos:` entry declares a `url:` (checked via the `anyRepoHasURL` template helper in `sdk/buildkit/render.go`). Required because `quay.io/fedora/fedora-bootc:43` strips `dnf5-plugins` (which provides the `config-manager` subcommand) from the default install. Without the prepend, `dnf5 config-manager addrepo --from-repofile=…` — emitted for every repo whose `url:` ends in `.repo` — fails with `Unknown argument "config-manager" for command "dnf5"`; the later `dnf5 config-manager setopt` lines need the plugin for every URL repo. A repo whose `url:` is a base URL gets a `.repo` file charly writes itself: `/charly-selkies:ffmpeg` declares RPM Fusion free's release and updates repositories that way, and the prepend still runs for it.
 
 ### 3. `export BUILD_ARCH=…;` (not prefix assignment) in `download:` tasks
 

@@ -540,9 +540,9 @@ Build base images first. `charly box build` handles dependency ordering automati
 
 First build on a new machine won't have cache. Use `--cache registry` to pull from registry cache if available.
 
-### RPM Conflict: ffmpeg-free vs negativo17
+### RPM Conflict: ffmpeg-free vs RPM Fusion ffmpeg
 
-If a build fails with `conflicting requests` involving `libavcodec-free` vs `libavcodec` (epoch 1), the candy is trying to install `ffmpeg-free` (Fedora) in an image that has negativo17's `ffmpeg-libs` (via cuda candy). Fix: change `ffmpeg-free` to `ffmpeg` in the candy's `rpm.packages` and add the `fedora-multimedia` repo from negativo17. See the `immich` candy for the correct pattern.
+If a build fails with `conflicting requests` involving `libavcodec-free` (or another `*-free` FFmpeg library) against `ffmpeg-libs`, a candy is installing Fedora's `ffmpeg-free` into an image that already holds the RPM Fusion `ffmpeg` that `/charly-selkies:ffmpeg` installs on Fedora. RPM Fusion's `ffmpeg-libs` declares `Conflicts:` on `libavcodec-free` and the other `*-free` libraries, and its `ffmpeg` on `ffmpeg-free`. Fix: remove `ffmpeg-free` from the candy's packages and `require:` the ffmpeg candy instead, so the image has one FFmpeg install point.
 
 ### YAML Unmarshal Error on charly.yml
 
