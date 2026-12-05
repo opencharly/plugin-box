@@ -29,8 +29,9 @@ overview is `/charly-image:image`.
 5. **Prune with `charly clean`, never an engine-level `image prune -a`.** The engine prunes
    tagged images that no container uses, including the image you just built.
 6. **Unchanged inputs hit the cache completely.** A stage rebuilds only when its parent image,
-   its instruction text or its copied content changes; to force one candy's scratch stage, bump
-   that candy's `charly.yml`, never `git checkout` a file (`references/troubleshooting.md`).
+   its instruction text or its copied content changes; to force the scratch stage of a candy with
+   its own directory, bump that candy's `charly.yml`, never `git checkout` a file
+   (`references/troubleshooting.md`).
 
 ## The procedure
 

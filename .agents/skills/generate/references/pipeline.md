@@ -45,7 +45,7 @@ Two authoring consequences:
   it were complete:
 
   ```sh
-  awk '/^var TemplateFuncs/,/^}/' sdk/buildkit/render.go | grep -oE '^\s+"[a-zA-Z]+":'
+  awk '/^var TemplateFuncs/,/^}/' sdk/buildkit/render.go | grep -oE '^\s+"[A-Za-z0-9_]+":'
   ```
 
   Prefer doing the work in the shell the template emits.

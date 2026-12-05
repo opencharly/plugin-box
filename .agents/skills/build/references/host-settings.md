@@ -67,16 +67,23 @@ candy, plus — for an INLINE candy, whose directory is the build root — the e
 names; see below). Source:
 `candy/plugin-build/host_prep.go:writeContextIgnore` + `charly/host_build_buildengine.go`
 (`baselineContextIgnore`, the embedded `context_ignore_baseline` directive the
-`buildengine-context-ignore-baseline` seam serves; the former `charly/generate.go` is
-DELETED, K-wave 2).
+`buildengine-context-ignore-baseline` seam serves).
 
-### A candy's scratch stage carries only what its plan reads
+### What a candy's scratch stage carries
 
-Each candy that something copies from gets a `FROM scratch AS <candy>` stage, and a candy nothing
-copies from gets **none** — `copy:` steps and `data:` declarations are the only consumers of a
-candy scratch stage. An INLINE candy (declared in the project's root `charly.yml`, with no
-directory of its own) has the **build root** as its directory; it is staged by the exact paths its
-plan names, never with a whole-project `COPY ./ /`: one `copy:` step from such a stage would put
+Each candy that something reads from gets a `FROM scratch AS <candy>` stage, and a candy nothing
+reads from gets **none**: a `copy:` step, a `data:` declaration, a `command:` step or a plugin
+verb step makes a candy consumed (`stageConsumed`). What the stage carries depends on where the
+candy lives:
+
+- **A candy with its own directory** (`candy/<name>/`, or a fetched candy staged under
+  `.build/_candy/<name>.<version>/`) is staged **whole**, with one `COPY <dir>/ /`
+  (`sdk/deploykit/candy_stage.go:117-118`). Every file in that directory, its `charly.yml`
+  included, is part of the stage's content hash.
+- **An INLINE candy** (declared in the project's root `charly.yml`, with no directory of its own)
+  has the **build root** as its directory; it is staged by the exact `copy:` and `data:` paths its
+  plan names, one `COPY <path> <path>` each (`candy_stage.go:124-126`, `stageSources`), never with
+  a whole-project `COPY ./ /`: one `copy:` step from such a stage would put
 `.git`, `.check` run logs, `.build` staging and any local secret into the image's build graph, with
 the `context_ignore` denylist as its only protection. A consumed candy whose
 sources cannot be expressed leaves a stage with no `COPY`, so the build fails naming the missing

@@ -26,7 +26,7 @@ in-development binary + plugins — a disposable check bed always tests the
 in-development charly, never a stale release. Generic across all kinds + all
 localpkg candies, one decision point (`deploykit.RenderLocalPkgImageInstall`); a
 production box build omits the flag. A dev build that cannot build via the plugin
-HARD-errors (no silent release fallback, R3).
+HARD-errors, never falling back to the release silently (C5).
 Full mechanics: `/charly-internals:install-plan` "Check-vs-production charly
 toolchain"; the candy view: `/charly-tools:charly`.
 

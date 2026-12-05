@@ -62,5 +62,9 @@ charly box build selkies-desktop            # rebuilds the labwc scratch stage
 git diff candy/labwc/charly.yml             # the appended line, and nothing else
 ```
 
+This works for a candy with its own directory, whose stage copies the whole directory. An inline
+candy (declared in the project's root `charly.yml`) has no directory to bump: its stage carries
+only the `copy:` and `data:` paths its plan names, so only a change to one of those rebuilds it.
+
 Remove the added line to revert it. Do not reach for `git checkout -- <file>` to undo it: that restores the
 file from the index and discards any other uncommitted work it holds.
