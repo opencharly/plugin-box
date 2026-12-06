@@ -10,7 +10,7 @@ Invoked as `charly box inspect <image>`. See `/charly-image:image` for the famil
 
 ## Overview
 
-Displays the fully resolved configuration of an image as JSON. Shows base image, layers, ports, platforms, registry, tags, builder selections, volumes, and all computed metadata.
+Displays the fully resolved configuration of an image as JSON. Shows base image, candy layers, ports, platforms, registry, tags, builder selections, volumes, and all computed metadata.
 
 ## Quick Reference
 
@@ -33,8 +33,8 @@ charly box inspect jupyter --format endpoints
 # Get the base image
 charly box inspect sway-browser-vnc --format base
 
-# Get layer list
-charly box inspect ollama --format layers
+# Get the candy (layer) list
+charly box inspect ollama --format candy
 
 # Get platforms
 charly box inspect fedora --format platforms
@@ -54,20 +54,20 @@ The JSON output includes:
 |-------|-------------|
 | `name` | Image name |
 | `base` | Base image (another image name or external reference) |
-| `layers` | Ordered list of layers applied |
-| `ports` | Exposed ports from all layers |
+| `candy` | Ordered list of the candies (layers) applied |
+| `ports` | Exposed ports from all candies |
 | `platforms` | Target platforms (e.g., `linux/amd64`, `linux/arm64`) |
 | `registry` | Container registry for push |
 | `tags` | Image tags |
 | `builder` | Build-type → builder-image map (e.g. `{"pixi": "fedora-builder"}`) — resolved from image → base |
 | `builds` | Builder capabilities this image declares (e.g. `[pixi, npm, cargo, aur]`) — not inherited |
-| `volumes` | Declared volumes from layers |
+| `volumes` | Declared volumes from candies |
 | `distro` | Distro identity tags |
 | `build` | Package format tags |
 
 All `--format` values are the JSON field names from the `inspect` output. When passing `--format` to select a map (like `builder`) or list, the CLI prints one entry per line.
 
-**Caveat — `--format bind_mounts`**: this one format option reads the per-host deploy overlay (not the build-mode envelope), because bind-mount backings are a deploy-time concept (`charly config --bind <volume>` writes them to `charly.yml`). Its rows are `name`, `host`, `type` — the container path lives in the image's layer label, not in the local placement. The output is display-only — no OCI label contamination, no build-mode state leak. All other `--format` values (`ports`, `volumes`, `layers`, `base`, `builder`, …) are strictly `charly.yml`-derived per the mode-purity invariant (see `/charly-build:build` and `/charly-internals:go` "Mode purity").
+**Caveat — `--format bind_mounts`**: this one format option reads the per-host deploy overlay (not the build-mode envelope), because bind-mount backings are a deploy-time concept (`charly config --bind <volume>` writes them to `charly.yml`). Its rows are `name`, `host`, `type` — the container path lives in the image's layer label, not in the local placement. The output is display-only — no OCI label contamination, no build-mode state leak. All other `--format` values (`ports`, `volumes`, `candy`, `base`, `builder`, …) are strictly `charly.yml`-derived per the mode-purity invariant (see `/charly-build:build` and `/charly-internals:go` "Mode purity").
 
 ## Project directory override
 
