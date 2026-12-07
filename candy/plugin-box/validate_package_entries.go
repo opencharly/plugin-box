@@ -1,15 +1,13 @@
 package box
 
 // validate_package_entries.go — D-CANDY-2: a `package:` entry holds a package NAME, never a
-// version. The rule is mechanical and narrow on purpose: it refuses a version OPERATOR, which is
-// the spelling every manager gives a pin (`name=1.2`, `name>=1.2`, `name~1.2`) and which no
-// package name contains. It does NOT try to refuse a bare rpm `name-VERSION`, because that form
-// is indistinguishable from a legitimate name: measured over this org's 226 manifests, the
-// `^name-<digits>` pattern has twelve matches and every one is a Debian package (`libx11-6`,
-// `libpango-1.0-0`, `libkrb5-3`, …), so a rule built on it would refuse valid packages in both
-// ubuntu candies. A pin authored as `name-VERSION` stays a review finding; the mechanical
-// control covers the form that is unambiguous (`charly=2026.268.1917`, the one entry the whole
-// org carried before opencharly/charly#1364).
+// version. The rule refuses a version OPERATOR (`=`, `>`, `<`, `~`), which is how every manager
+// spells a constraint and which no package name contains.
+//
+// It deliberately does NOT refuse a bare rpm `name-VERSION`. That form is indistinguishable from
+// a legitimate name — `libx11-6`, `libpango-1.0-0` and `libkrb5-3` are Debian packages, not pins —
+// so a rule built on the pattern would refuse valid entries. A constraint written that way is a
+// review finding; the mechanical control covers the form that is unambiguous.
 
 import "strings"
 
