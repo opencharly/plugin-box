@@ -396,8 +396,8 @@ func listRoutes(rp *spec.ResolvedProject) {
 func listVolumes(rp *spec.ResolvedProject) {
 	for _, name := range sortedKeys(rp.Candies) {
 		// The candy view carries mount points as an OPAQUE MAP; the key IS the name (D-VOL-1).
-		for _, mp := range rawbody.Decode[spec.CandyVolume](rp.Candies[name].Volumes, "mounts") {
-			fmt.Printf("%s\t%s\t%s\n", name, mp.Name, mp.Path)
+		for mountName, mp := range rawbody.DecodeMap[spec.ResolvedCandyMount](rp.Candies[name].Volumes, "mounts") {
+			fmt.Printf("%s\t%s\t%s\n", name, mountName, mp.Path)
 		}
 	}
 }

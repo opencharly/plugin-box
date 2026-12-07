@@ -20,7 +20,7 @@ func TestListVolumesAndAliasesDecodeTheOpaqueViews(t *testing.T) {
 		Candies: map[string]spec.CandyView{
 			"sshd": {
 				Name:    "sshd",
-				Volumes: rawbody.Encode([]spec.CandyVolume{{Name: "sshconf", Path: "/etc/ssh"}}, "mounts"),
+				Volumes: rawbody.Encode(map[string]spec.MountPoint{"sshconf": {Path: spec.AbsPath("/etc/ssh")}}, "mounts"),
 				Aliases: rawbody.Encode([]spec.ResolvedCandyAlias{{Name: "sshd-alias", Command: "/usr/sbin/sshd"}}, "aliases"),
 			},
 		},
