@@ -103,9 +103,6 @@ import (
 //go:embed schema/*.cue
 var schemaFS embed.FS
 
-// calver is the candy's identity CalVer (advertised over Describe).
-const calver = "2026.198.2131"
-
 // boxCommandParent is the CLI command group every word below NESTS under — part of each
 // capability's declared IDENTITY (command:<word>:box), so charly's provider registry and the
 // generated word→ref index key it distinctly from any top-level same-word command (e.g.
@@ -160,7 +157,7 @@ func NewMeta() pb.PluginMetaServer {
 		}
 		caps = append(caps, pc)
 	}
-	return sdk.NewMeta(calver, caps, schemaFS)
+	return sdk.NewMeta(caps, schemaFS)
 }
 
 // CliMain is the OUT-OF-PROCESS command entry — unreachable in the canonical compiled-in placement.
