@@ -393,25 +393,6 @@ func validatePkgConfig(vc *vctx, e *vErr) {
 	}
 }
 
-// validateVolume checks the cross-entry duplicate-name invariant CUE cannot express.
-func validateVolume(vc *vctx, e *vErr) {
-	for name := range vc.models {
-		m := vc.models[name]
-		// volumes cross the IR as opaque bytes; decode once per candy.
-		vols := rawbody.Decode[spec.ResolvedCandyVolume](m.Volumes, "volumes")
-		if len(vols) == 0 {
-			continue
-		}
-		seen := make(map[string]bool)
-		for _, vol := range vols {
-			if seen[vol.Name] {
-				e.Add("candy %q candy manifest volumes: duplicate volume name %q", name, vol.Name)
-			}
-			seen[vol.Name] = true
-		}
-	}
-}
-
 // validateAliases validates candy + box alias name char-set + cross-entry dedup.
 func validateAliases(vc *vctx, e *vErr) {
 	for name := range vc.models {

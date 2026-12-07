@@ -317,7 +317,6 @@ func runAllValidations(vc *vctx, e *vErr) {
 	validateCandyContents(vc, e)
 	validateCandyTasks(vc, e)
 	validatePkgConfig(vc, e)
-	validateVolume(vc, e)
 	validateAliases(vc, e)
 	validateCandyIncludes(vc, e)
 	validateSystemdServices(vc, e)

@@ -10,7 +10,7 @@ import (
 // TestThisPackageDoesNotNameTheAuthoredCandyDefs is the test that FAILS without this change, and it
 // is a SOURCE invariant rather than a behavioural one — deliberately, and here is why.
 //
-// The resolved twins (`spec.ResolvedCandyAlias`, `spec.ResolvedCandyVolume`) are WIRE-COMPATIBLE with
+// The resolved twins (`spec.ResolvedCandyAlias`, `spec.ResolvedCandyMount`) are WIRE-COMPATIBLE with
 // the authored defs by design: same field names, same JSON, because they answer the same decoding
 // question about different inputs (one validated, one not). A round-trip therefore passes
 // identically whichever type a site names — measured: reverting a decode target to
@@ -24,10 +24,10 @@ import (
 // until the move broke the build somewhere else.
 func TestThisPackageDoesNotNameTheAuthoredCandyDefs(t *testing.T) {
 	forbidden := []string{
-		"spec.CandyAlias",  // the authored shapes — the resolved twins are what this package decodes
-		"spec.CandyVolume", //
-		"spec.AliasYAML",   //
-		"spec.VolumeYAML",  //
+		"spec.CandyAlias", // the authored shapes — the resolved twins are what this package decodes
+		"spec.MountPoint", // the authored mount-point shape (D-VOL-1); this package decodes the twin
+		"spec.AliasYAML",  //
+		"spec.MountYAML",  //
 	}
 
 	entries, err := os.ReadDir(".")
