@@ -315,6 +315,7 @@ func runAllValidations(vc *vctx, e *vErr) {
 	// A-pure candy + box rules (validate_rules.go).
 	validateCandyReferences(vc, e)
 	validateCandyContents(vc, e)
+	validatePackageEntries(vc, e)
 	validateCandyTasks(vc, e)
 	validatePkgConfig(vc, e)
 	validateAliases(vc, e)
