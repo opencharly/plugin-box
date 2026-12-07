@@ -8,7 +8,7 @@ import (
 )
 
 // validatePackageEntries refuses a version OPERATOR in an authored package entry (D-CANDY-2) and
-// leaves package NAMES alone. The accepting cases are the measured ones: the org's twelve
+// leaves package NAMES alone. The accepting cases are the measured ones: the org's
 // `name-<digits>` matches, which are all Debian names that a bare-rpm heuristic would refuse.
 func TestValidatePackageEntriesRefusesAVersionOperator(t *testing.T) {
 	run := func(top []string, tagged []string, managed []string) string {
@@ -38,7 +38,8 @@ func TestValidatePackageEntriesRefusesAVersionOperator(t *testing.T) {
 		t.Errorf("a manager-scoped package entry carrying a version operator was accepted: %q", got)
 	}
 
-	// The twelve measured false positives of a bare-rpm heuristic, plus the locator and a plain name.
+	// The six measured Debian names (twelve entries; two candies carry the same six) that a
+	// bare-rpm heuristic would refuse, plus the locator and two plain names.
 	names := []string{
 		"libkrb5-3", "libatk1.0-0t64", "libpango-1.0-0", "libatspi2.0-0t64",
 		"libx11-6", "libglib2.0-0t64", "ripgrep", "pacman:ripgrep", "python3-pip", "g++",
