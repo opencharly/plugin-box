@@ -45,7 +45,9 @@ family overview is `/charly-image:image`, and authoring the steps themselves is
    charly box generate --tag v1.2.3     # override the image tag
    ```
 
-   Run from another directory with `-C <dir>`, `--dir <dir>` or `CHARLY_PROJECT_DIR=<dir>`.
+   Run from another directory with the GLOBAL `-C <dir>` / `--dir <dir>` placed BEFORE the
+   verb (`charly -C <dir> box generate …`), or with `CHARLY_PROJECT_DIR=<dir>`; after the verb
+   both flags are rejected.
 3. Read what was written:
 
    | Path | Holds |
