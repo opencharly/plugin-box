@@ -299,8 +299,8 @@ func validateDataCandies(vc *vctx, e *vErr) {
 			if !ok {
 				continue
 			}
-			for mountName := range rawbody.DecodeMap[spec.ResolvedCandyMount](m.Volumes, "mounts") {
-				volumeNames[mountName] = true
+			for _, mp := range rawbody.Decode[spec.CandyVolume](m.Volumes, "mounts") {
+				volumeNames[mp.Name] = true
 			}
 		}
 		hasData := false
