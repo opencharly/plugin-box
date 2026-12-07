@@ -39,7 +39,7 @@ func TestValidatePackageEntriesRefusesAVersionOperator(t *testing.T) {
 	}
 
 	// The six measured Debian names (twelve entries; two candies carry the same six) that a
-	// bare-rpm heuristic would refuse, plus the locator and two plain names.
+	// bare-rpm heuristic would refuse, plus one manager locator and three plain names.
 	names := []string{
 		"libkrb5-3", "libatk1.0-0t64", "libpango-1.0-0", "libatspi2.0-0t64",
 		"libx11-6", "libglib2.0-0t64", "ripgrep", "pacman:ripgrep", "python3-pip", "g++",
