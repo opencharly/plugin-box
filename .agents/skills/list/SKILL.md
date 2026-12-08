@@ -4,90 +4,77 @@ description: |-
   List components from charly.yml and filesystem — `charly box list`, enumerating images, layers, build targets, services, routes, volumes, aliases.
 ---
 
-# charly box list -- List Components
+# list — enumerate the project's boxes, candies and build targets
 
-Invoked as `charly box list {images,layers,targets,services,routes,volumes,aliases}`.
-See `/charly-image:image` for the family overview.
+## When to load
 
-## Overview
+Before you need a name — which boxes a project defines, which candies it scans, the order it
+builds in, or which candies carry a service, a route, a mount or an alias — and before a script
+iterates them. This skill is `/charly-build:list`; the family overview is `/charly-image:image`.
 
-Enumerate images, layers, build targets, and layer properties from `charly.yml` and the filesystem. Useful for discovery and scripting.
+## Rules that never bend
 
-## Quick Reference
+1. **`boxes` and `candies` differ in extent.** `boxes` prints the enabled boxes `charly.yml`
+   defines; `candies` prints every candy the project scans, annotating a remote candy with its
+   repo path and any non-working status rung in brackets.
+2. **`targets` is dependency-ordered**, with an auto-intermediate flagged `[auto]` — feed it to a
+   build loop directly.
+3. **`services` lists the candies that trigger an init system** (supervisord/systemd) or declare a
+   port relay, never a field named `service:`.
+4. **`routes`, `volumes` and `aliases` print one row per declaration**, tab-separated: route
+   `candy host=… port=…`, mount `candy mount path`, alias `candy name command`.
+5. **`tags` reads the container store, not `charly.yml`** — the locally stored charly-labeled
+   image tags, newest first, optionally narrowed to one box; it is the rollback discovery for
+   `charly update --tag`.
+6. **The project is resolved from the working directory.** Override with `-C <dir>`,
+   `--dir <dir>` or `CHARLY_PROJECT_DIR=<dir>`.
 
-| Action | Command | Description |
-|--------|---------|-------------|
-| List boxes | `charly box list boxes` | All boxes defined in charly.yml |
-| List layers | `charly box list candies` | All layers found on filesystem |
-| List targets | `charly box list targets` | Build targets in dependency order |
-| List services | `charly box list services` | Layers that declare a `service:` field |
-| List routes | `charly box list routes` | Layers that declare a `route:` field |
-| List volumes | `charly box list volumes` | Layers that declare `volume:` |
-| List aliases | `charly box list aliases` | Layers that declare `alias:` |
-| List image tags | `charly box list tags [<box>]` | Locally stored CalVer tags of charly-built images, newest first (rollback discovery for `charly update --tag`) |
+## The procedure
 
-## Usage
+1. List the boxes, then the candies:
 
-### List All Images
+   ```sh
+   charly box list boxes
+   charly box list candies
+   ```
 
-```bash
-# Show all images from charly.yml
-charly box list boxes
+2. Take the dependency-ordered build targets:
 
-# Output: one image name per line
-# fedora
-# fedora-builder
-# sway-browser-vnc
-# ...
-```
+   ```sh
+   charly box list targets
+   ```
 
-### List All Layers
+3. Filter by declaration:
 
-```bash
-# Show all layers found in candy/ directory
-charly box list candies
-```
+   ```sh
+   charly box list services
+   charly box list routes
+   charly box list volumes
+   charly box list aliases
+   ```
 
-### Build Targets in Order
+4. Find a tag to roll back to:
 
-```bash
-# Dependency-ordered list -- useful for scripting builds
-charly box list targets
-```
+   ```sh
+   charly box list tags
+   charly box list tags <box>
+   ```
 
-### Filter by Property
+## When it goes wrong
 
-```bash
-# Which layers provide services?
-charly box list services
+| Symptom | Cause | The ONE action |
+|---|---|---|
+| `list tags` prints nothing | No charly-built image tag is stored locally | Build the box first (`/charly-build:build`); only charly's CalVer tags are listed |
+| The output names a different project | `charly.yml` and `candy/` were resolved from another directory | Re-run with `-C <dir>`, `--dir <dir>` or `CHARLY_PROJECT_DIR=<dir>` |
+| A candy is missing from `list candies` | The directory is not scanned by the project's `discover:` | Add it to the project's `discover:` set or place the candy under `candy/` |
+| `list services` shows no entry for a service you expect | The candy declares its service through an init system or a port relay, and neither is set | Author the service on that candy (`/charly-image:layer`) |
 
-# Which layers define routes (Traefik)?
-charly box list routes
+## References
 
-# Which layers declare persistent volumes?
-charly box list volumes
-
-# Which layers provide host command aliases?
-charly box list aliases
-```
-
-## Project directory override
-
-`charly box list …` resolves `charly.yml` + `candy/` via `os.Getwd()`. Override with `-C <dir>` / `--dir <dir>` / `CHARLY_PROJECT_DIR=<dir>`. See `/charly-image:image` "Project directory resolution".
-
-## Cross-References
-
-### `charly box` family siblings
-
-- `/charly-image:image` -- Family overview + charly.yml composition reference
-- `/charly-build:build` -- Build enumerated images
-- `/charly-build:generate` -- Containerfile generation
-- `/charly-build:inspect` -- Detailed inspection of a specific image
-- `/charly-build:merge` -- Post-build layer consolidation
-- `/charly-build:new` -- Scaffold a new candy
-- `/charly-build:pull` -- Pull prebuilt images into local storage
-- `/charly-build:validate` -- Validate charly.yml and layer definitions
-
-### Related skills
-
-- `/charly-image:layer` -- Layer authoring and structure
+- `/charly-image:image` — the family overview, `charly.yml` composition and project-directory
+  resolution.
+- `/charly-image:layer` — the layer fields the property filters read.
+- `/charly-build:inspect` — the resolved configuration of one of the enumerated images.
+- `/charly-build:build` — build the enumerated targets.
+- Siblings: `/charly-build:generate`, `/charly-build:merge`, `/charly-build:new`,
+  `/charly-build:pull`, `/charly-build:validate`.
