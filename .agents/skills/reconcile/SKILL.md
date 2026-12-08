@@ -61,8 +61,7 @@ family overview is `/charly-image:image`.
    charly box reconcile --remote
    ```
 
-   Then produce the consumer's R10 against the pins it wrote; a proof gathered at an older tag no
-   longer covers the tree.
+   Then produce the consumer's R10 against the pins it wrote; a proof gathered at an older tag does not cover the tree.
 
 ## When it goes wrong
 

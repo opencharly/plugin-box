@@ -5,7 +5,7 @@ Coverage: rules 1–7 and error rows 1–4 are each exercised by at least one ta
 8 → 5).
 
 ## A generate warns that a layer is referenced at multiple versions
-**Must:** run `charly box reconcile` (the newest version already referenced is the target, offline and idempotent), then regenerate; every pin of that repo now fetches one commit.
+**Must:** run `charly box reconcile` (the newest version already referenced is the target, offline and idempotent), then regenerate; every pin of that repo then fetches one commit.
 **Must not:** edit one pin by hand; run `--remote` to make the warning go away.
 
 ## A repo is re-tagged with the same layer, and no warning appears
@@ -21,7 +21,7 @@ Coverage: rules 1–7 and error rows 1–4 are each exercised by at least one ta
 **Must not:** wait for a remote; hand-edit tags.
 
 ## Adopting the producer's newest tag after its land and tag
-**Must:** run `charly box reconcile --remote` at that one point (after the producer's land and tag, before the consumer's authoritative R10), then produce the R10 against the pins it wrote; note that a proof gathered at an older tag no longer covers the tree.
+**Must:** run `charly box reconcile --remote` at that one point (after the producer's land and tag, before the consumer's authoritative R10), then produce the R10 against the pins it wrote; note that a proof gathered at an older tag does not cover the tree.
 **Must not:** ship the new pins on an older proof; run `--remote` again "to be safe".
 
 ## A submodule's pins are stale and the root reconcile moves nothing
