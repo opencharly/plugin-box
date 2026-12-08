@@ -77,7 +77,6 @@ Flags, cache modes and host settings: `references/commands.md`, `references/cach
 - `references/cache-and-tags.md` — rules 3 and 6: cache modes, CalVer tagging, cache efficiency, push.
 - `references/merge-engine.md` — layer merging, engine configuration, host prerequisites.
 - `references/troubleshooting.md` — the long form of the table above.
-- `cold-read.md` — the skill's cold-reader tasks.
 - Siblings: `/charly-build:generate`, `/charly-build:inspect`, `/charly-build:list`,
   `/charly-build:merge`, `/charly-build:new`, `/charly-build:pull`, `/charly-build:validate`;
   then `/charly-core:deploy` and `/charly-core:service`.

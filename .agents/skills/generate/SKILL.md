@@ -85,7 +85,6 @@ family overview is `/charly-image:image`, and authoring the steps themselves is
   emitters, the shell probe, cache mounts.
 - `references/stages.md` — rule 6 and step 4: `USER` emission, the bootstrap user, tag
   sections, `ARCH`, inline content, label placement, the bootc rules.
-- `cold-read.md` — the skill's cold-reader tasks.
 - Siblings: `/charly-build:build`, `/charly-build:inspect`, `/charly-build:list`,
   `/charly-build:merge`, `/charly-build:new`, `/charly-build:pull`, `/charly-build:validate`.
 - Internals: `/charly-internals:generate-source` (the Go call graph),
