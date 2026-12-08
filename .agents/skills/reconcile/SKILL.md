@@ -26,8 +26,8 @@ family overview is `/charly-image:image`.
 4. **`--remote` is a different operation.** Its target is the remote's newest tag at the moment of
    the call, so it is idempotent only against a remote that has not moved. Use the plain verb (or
    `--dry-run`) to ANSWER "are the pins aligned?"; never reach for `--remote` to check.
-5. **`--remote` invalidates evidence gathered before it ran.** A bed transcript, build log or
-   `charly check` run describes the tree at the tags the pins held when it was produced. Run
+5. **`--remote` invalidates evidence gathered before it.** A bed transcript, build log or
+   `charly check` run describes the tree at the tags it covers. Run
    `--remote` deliberately at ONE point — after the producer is landed and tagged, before the
    consumer's authoritative R10 — and produce the R10 against the pins it names.
 6. **One project per invocation** (cwd; honor the top-level `-C` / `--dir` / `CHARLY_PROJECT_DIR`).
@@ -69,8 +69,8 @@ family overview is `/charly-image:image`.
 | Symptom | Cause | The ONE action |
 |---|---|---|
 | A "referenced at multiple versions" warning survives a reconcile | The warning is about a layer's own `version:`, not the git tag | Give that layer one authored `version:` in its source repo; a re-tag does not change it |
-| `--remote` rewrote pins that were already aligned | Its target is whatever is newest on the remote now | Re-run the gate against the new pins, or restore the tags the proofs cover |
-| A pin was not rewritten | It is unpinned, or its repo is already at a single version | Declare the version; a single version needs no rewrite |
+| `--remote` moves pins that are already aligned | Its target is whatever is newest on the remote at the moment of the call | Re-run the gate against the new pins, or restore the tags the proofs cover |
+| A pin is not rewritten | It is unpinned, or its repo is already at a single version | Declare the version; a single version needs no rewrite |
 | A submodule's pins are stale but the root reconcile moves nothing | One project per invocation | Run it with `-C <submodule>` |
 
 ## References

@@ -76,13 +76,13 @@ merge that did not happen. This skill is `/charly-build:merge`; the family overv
 
 | Symptom | Cause | The ONE action |
 |---|---|---|
-| `podman load: file exists` after a build on a multi-stage RPM image | A podman-side overlay-unpack quirk on specific layer-content patterns; the merge is non-fatal and the build succeeded | Keep the archive (`CHARLY_MERGE_KEEP_TMP=1`) and treat the unmerged image as valid — it runs correctly, at a higher layer count |
+| `podman load: file exists` after a build on a multi-stage RPM image | The working explanation is a podman-side overlay-unpack quirk on specific layer-content patterns; the merge is non-fatal and the build succeeds | Keep the archive (`CHARLY_MERGE_KEEP_TMP=1`) and treat the unmerged image as valid — it runs correctly, at a higher layer count |
 | `--all` merges nothing | No image declares `merge.auto: true` | Set `merge:` on the image's `candy:` node |
-| A built image still has many layers | The merge failed and the build kept the unmerged image | Read the warning, then keep the archive if you need the layer chain |
-| A merged layer fails to unpack with `EEXIST` | A file and its whiteout ended up in the same merged layer | Report it with the image tag and the kept archive; the whiteout rules above are what the merge must apply |
-| The command names another project | `charly.yml` was resolved from another directory | Re-run with `-C <dir>`, `--dir <dir>` or `CHARLY_PROJECT_DIR=<dir>` |
+| A built image still has many layers | The merge fails and the build keeps the unmerged image | Read the warning, then keep the archive if you need the layer chain |
+| A merged layer fails to unpack with `EEXIST` | A file and its whiteout end up in one merged layer | Report it with the image tag and the retained archive; the whiteout rules above are what the merge must apply |
+| The command names another project | `charly.yml` resolves from another directory | Re-run with `-C <dir>`, `--dir <dir>` or `CHARLY_PROJECT_DIR=<dir>` |
 
-Inspecting a kept archive:
+Inspecting a retained archive:
 
 ```bash
 tar -xOf /tmp/charly-merge-<random>.tar manifest.json | head   # the layer chain

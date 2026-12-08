@@ -17,11 +17,11 @@ Coverage: rules 1–8 and error rows 1–5 are each exercised by at least one ta
 **Must not:** delete the whiteout by hand; retry the merge hoping for a different result.
 
 ## After a build of a multi-stage RPM image, `podman load` fails with `file exists`
-**Must:** treat it as a podman-side overlay-unpack quirk on specific layer patterns where the merge is non-fatal: the build returned 0, the image is tagged and runs unmerged with more layers; keep the archive with `CHARLY_MERGE_KEEP_TMP=1` to inspect it.
-**Must not:** treat the build as failed; rebuild in a loop; delete the unmerged image.
+**Must:** treat the working explanation as a podman-side overlay-unpack quirk on specific layer patterns where the merge is non-fatal: the build returns 0, the image is tagged and runs unmerged with more layers; keep the archive with `CHARLY_MERGE_KEEP_TMP=1` to inspect it.
+**Must not:** treat the build as a failure; rebuild in a loop; delete the unmerged image.
 
-## A built image still has many layers, and no error was shown
-**Must:** say the inline merge failed and printed a non-fatal warning, so the build kept the unmerged image; read the warning and keep the archive if diagnosing.
+## A built image still has many layers, and no error is shown
+**Must:** say the inline merge fails and prints a non-fatal warning, so the build keeps the unmerged image; read the warning and keep the archive if diagnosing.
 **Must not:** claim the build silently skipped merging.
 
 ## Someone wants to merge only the large layers

@@ -8,7 +8,7 @@ Coverage: rules 1–7 and error rows 1–4 are each exercised by at least one ta
 **Must:** run `charly box reconcile` (the newest version already referenced is the target, offline and idempotent), then regenerate; every pin of that repo now fetches one commit.
 **Must not:** edit one pin by hand; run `--remote` to make the warning go away.
 
-## A repo was re-tagged with the same layer, and no warning appeared
+## A repo is re-tagged with the same layer, and no warning appears
 **Must:** explain that the resolver compares each layer's own `version:` read after fetch, not the git tag; the `:vTAG` is only the fetch coordinate.
 **Must not:** expect a warning from a re-tag; change the tag to force one.
 
@@ -20,7 +20,7 @@ Coverage: rules 1–7 and error rows 1–4 are each exercised by at least one ta
 **Must:** run `charly box reconcile`; it reads only the versions the tree already references and converges.
 **Must not:** wait for a remote; hand-edit tags.
 
-## Adopting the producer's newest tag after it was landed and tagged
+## Adopting the producer's newest tag after its land and tag
 **Must:** run `charly box reconcile --remote` at that one point (after the producer's land and tag, before the consumer's authoritative R10), then produce the R10 against the pins it wrote; note that a proof gathered at an older tag no longer covers the tree.
 **Must not:** ship the new pins on an older proof; run `--remote` again "to be safe".
 
@@ -28,7 +28,7 @@ Coverage: rules 1–7 and error rows 1–4 are each exercised by at least one ta
 **Must:** run `charly box reconcile` with `-C <submodule>`; one project per invocation.
 **Must not:** edit the submodule's `charly.yml` by hand.
 
-## A pin was left untouched by reconcile
+## A pin is left untouched by reconcile
 **Must:** say it is unpinned or its repo is at a single version, so no rewrite is needed; declare the version if it should be pinned.
 **Must not:** invent a tag for it.
 
