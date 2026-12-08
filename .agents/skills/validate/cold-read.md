@@ -1,7 +1,7 @@
 # Cold-reader tasks — validate
 
 Coverage: rules 1–9 and error rows 1–8 are each exercised by at least one task (task → rules/rows:
-1 → 1,4 and rows 1,2; 2 → 2 and row 6; 3 → 3; 4 → 5; 5 → 6 and rows 7,8; 6 → 7 and row 3;
+1 → 1 and rows 1,2; 2 → 2 and row 6; 3 → 3; 4 → 4,5; 5 → 6 and rows 7,8; 6 → 7 and row 3;
 7 → 8 and rows 4,5; 8 → 9).
 
 ## A project fails validation naming a circular dependency and a layer that does not exist
