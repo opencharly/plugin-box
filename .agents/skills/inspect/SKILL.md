@@ -4,89 +4,69 @@ description: |-
   Image inspection showing resolved configuration as JSON — `charly box inspect`, viewing image configuration, querying image metadata.
 ---
 
-# charly box inspect -- Image Inspection
+# inspect — an image's resolved configuration as JSON
 
-Invoked as `charly box inspect <image>`. See `/charly-image:image` for the family overview.
+## When to load
 
-## Overview
+Before you read an image's resolved configuration — its base, candy order, ports, platforms,
+registry, tags, builder map or declared volumes — or when a script needs one field of it. This
+skill is `/charly-build:inspect`; the family overview is `/charly-image:image`.
 
-Displays the fully resolved configuration of an image as JSON. Shows base image, candy layers, ports, platforms, registry, tags, builder selections, volumes, and all computed metadata.
+## Rules that never bend
 
-## Quick Reference
+1. **Inspect reads the build-mode envelope only.** Every `--format` value (`ports`, `volumes`,
+   `candy`, `base`, `builder`, …) is derived from `charly.yml`, never from a running deployment,
+   so the output is the authored image and not a host's state.
+2. **`--format bind_mounts` is the one exception, and it is display-only.** It reads the per-host
+   deploy overlay that `charly config --bind <volume>` writes, prints `name`/`host`/`type` per
+   row, and never feeds an OCI label or build-mode state; the container path lives in the image's
+   layer label.
+3. **A list or map `--format` prints one entry per line**, so its output composes in a script.
+4. **`--include-disabled` inspects an `enabled: false` image** without flipping authored config.
+5. **`builder` resolves image → base; `builds` is declared, not inherited.** `builder` maps a
+   build type to the builder image the chain declares for it; `builds` lists only the builder
+   capabilities the image itself declares.
+6. **The project is resolved from the working directory.** Override with `-C <dir>`,
+   `--dir <dir>` or `CHARLY_PROJECT_DIR=<dir>`.
 
-| Action | Command | Description |
-|--------|---------|-------------|
-| Full inspect | `charly box inspect <image>` | Show complete resolved config as JSON |
-| Specific field | `charly box inspect <image> --format FIELD` | Extract a specific field |
-| Disabled image | `charly box inspect <image> --include-disabled` | Operate on `enabled: false` images without flipping authored config |
+## The procedure
 
-## Usage
+1. Enumerate first when you do not know the name: `charly box list boxes` (`/charly-build:list`).
+2. Print the whole resolved configuration:
 
-```bash
-# Inspect full image configuration
-charly box inspect fedora
+   ```sh
+   charly box inspect fedora
+   ```
 
-# Get specific field: the box's endpoints (name, guest port, protocol); where a
-# deployment publishes them is `charly status`'s
-charly box inspect jupyter --format endpoints
+3. Take one field for a script:
 
-# Get the base image
-charly box inspect sway-browser-vnc --format base
+   ```sh
+   charly box inspect jupyter --format endpoints
+   charly box inspect sway-browser-vnc --format base
+   charly box inspect arch --format builder
+   charly box inspect fedora-builder --format builds
+   ```
 
-# Get the candy (layer) list
-charly box inspect ollama --format candy
+4. Inspect a disabled image: `charly box inspect <image> --include-disabled`.
 
-# Get platforms
-charly box inspect fedora --format platforms
+   The JSON carries `name`, `base`, `candy`, `ports`, `platforms`, `registry`, `tags`,
+   `builder`, `builds`, `volumes`, `distro` and `build`; `candy` is the ordered list of layers
+   applied, and `ports` collects every candy's exposed port.
 
-# Get the builder map (build-type → builder image)
-charly box inspect arch --format builder
+## When it goes wrong
 
-# Get the builder capabilities this image declares
-charly box inspect fedora-builder --format builds
-```
+| Symptom | Cause | The ONE action |
+|---|---|---|
+| `--format <name>` prints nothing | `<name>` is not a field of the resolved JSON | Print the whole config and read the field's real name from the list above |
+| A `bind_mounts` row has an empty `host` | No deploy-time backing is declared for that volume | Declare it with `charly config --bind <volume>` (`/charly-core:charly-config`) |
+| The output names a different project | `charly.yml` was resolved from another directory | Re-run with `-C <dir>`, `--dir <dir>` or `CHARLY_PROJECT_DIR=<dir>` |
+| `builder` has no entry for a type the image needs | Builders resolve image → base, and the chain declares none for that type | Declare `build:` for the type on the image or a base (`/charly-build:build`) |
 
-## Output Fields
+## References
 
-The JSON output includes:
-
-| Field | Description |
-|-------|-------------|
-| `name` | Image name |
-| `base` | Base image (another image name or external reference) |
-| `candy` | Ordered list of the candies (layers) applied |
-| `ports` | Exposed ports from all candies |
-| `platforms` | Target platforms (e.g., `linux/amd64`, `linux/arm64`) |
-| `registry` | Container registry for push |
-| `tags` | Image tags |
-| `builder` | Build-type → builder-image map (e.g. `{"pixi": "fedora-builder"}`) — resolved from image → base |
-| `builds` | Builder capabilities this image declares (e.g. `[pixi, npm, cargo, aur]`) — not inherited |
-| `volumes` | Declared volumes from candies |
-| `distro` | Distro identity tags |
-| `build` | Package format tags |
-
-All `--format` values are the JSON field names from the `inspect` output. When passing `--format` to select a map (like `builder`) or list, the CLI prints one entry per line.
-
-**Caveat — `--format bind_mounts`**: this one format option reads the per-host deploy overlay (not the build-mode envelope), because bind-mount backings are a deploy-time concept (`charly config --bind <volume>` writes them to `charly.yml`). Its rows are `name`, `host`, `type` — the container path lives in the image's layer label, not in the local placement. The output is display-only — no OCI label contamination, no build-mode state leak. All other `--format` values (`ports`, `volumes`, `candy`, `base`, `builder`, …) are strictly `charly.yml`-derived per the mode-purity invariant (see `/charly-build:build` and `/charly-internals:go` "Mode purity").
-
-## Project directory override
-
-`charly box inspect` resolves `charly.yml` via `os.Getwd()`. Override with `-C <dir>` / `--dir <dir>` / `CHARLY_PROJECT_DIR=<dir>`. See `/charly-image:image` "Project directory resolution".
-
-## Cross-References
-
-### `charly box` family siblings
-
-- `/charly-image:image` -- Family overview + charly.yml composition reference
-- `/charly-build:build` -- Build the inspected image
-- `/charly-build:generate` -- Containerfile generation for the inspected image
-- `/charly-build:list` -- Enumerate images before inspecting one
-- `/charly-build:merge` -- Post-build layer consolidation
-- `/charly-build:new` -- Scaffold new candies
-- `/charly-build:pull` -- Fetch prebuilt images into local storage
-- `/charly-build:validate` -- Validate image and layer definitions before inspect
-
-### Related skills
-
-- `/charly-image:layer` -- Layer-level detail shown in inspect output
-- `/charly-core:deploy` -- `charly.yml` overlay applied on top of inspect's resolved config
+- `/charly-image:image` — the family overview and `charly.yml` composition.
+- `/charly-image:layer` — the layer fields the output reflects.
+- `/charly-build:list` — enumerate images before inspecting one.
+- `/charly-build:validate` — validate before relying on the resolved configuration.
+- Siblings: `/charly-build:build`, `/charly-build:generate`, `/charly-build:merge`,
+  `/charly-build:new`, `/charly-build:pull`.
