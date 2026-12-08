@@ -4,7 +4,7 @@
 
 ### "charly not found"
 
-Install a distro-native package (built by the `charly generate-packages` plugin and published to the per-distro package repos) with your OWN package manager (`pacman -U`/`dnf install`/`apt install`). If it is installed but not resolving, `$PATH` is the usual cause — `which charly` reports which copy wins.
+Install a distro-native package (built by the `charly release-package` plugin and published to the per-distro package repos) with your OWN package manager (`pacman -U`/`dnf install`/`apt install`). If it is installed but not resolving, `$PATH` is the usual cause — `which charly` reports which copy wins.
 
 ### Build Fails with Missing Base
 

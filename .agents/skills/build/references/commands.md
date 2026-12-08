@@ -21,7 +21,7 @@ charly box build <image> --dev-local-pkg            # EVAL-BED ONLY: build local
 The charly toolchain normally installs the latest **published** package in an
 image build (downloaded from the per-distro repo via `download_template`). The
 check-bed runner instead passes `--dev-local-pkg` for EVERY bed image build, so the
-package is BUILT via the `charly generate-packages` plugin (nFPM) from the LOCAL
+package is BUILT via the `charly release-package` plugin (nFPM) from the LOCAL
 in-development binary + plugins — a disposable check bed always tests the
 in-development charly, never a stale release. Generic across all kinds + all
 localpkg candies, one decision point (`deploykit.RenderLocalPkgImageInstall`); a
