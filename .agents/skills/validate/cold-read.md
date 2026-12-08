@@ -9,7 +9,7 @@ Coverage: rules 1–9 and error rows 1–8 are each exercised by at least one ta
 **Must not:** fix one error and re-run expecting the rest to appear then.
 
 ## A `charly.yml` is rejected at load with a `charly migrate` hint
-**Must:** say the file is a legacy kind-keyed document; the authoring surface is node-form (`<name>: {<kind>: …}`), and `charly migrate` brings it forward.
+**Must:** say the document keys its top level by kind rather than by entity name; the authoring surface is node-form (`<name>: {<kind>: …}`), and `charly migrate` brings it forward.
 **Must not:** hand-edit the keys to guess the new shape.
 
 ## A teammate asks why an `enabled: false` image is not validated
@@ -32,6 +32,6 @@ Coverage: rules 1–9 and error rows 1–8 are each exercised by at least one ta
 **Must:** say a local entry only PLACES a layer-declared volume (D-VOL-1): it carries the backing (`type`, and `host` for a bind), while `path` and `sharing` belong to the layer; names are unique within a candy and a deployment.
 **Must not:** move the local values into the layer to silence it if the layer already declares them differently; delete the volume.
 
-## A remote layer was re-tagged, another resolves to two versions, and a third has no `version:`
+## A remote layer is re-tagged, another resolves to two versions, and a third has no `version:`
 **Must:** say the re-tag is silent (dedupe is by the layer's own `version:`), the two-version layer warns once and resolves to the newest with `charly box reconcile` clearing it, and a fetched layer with no `version:` is a hard error; collection is reachability-scoped to the enabled images' chains.
 **Must not:** align pins by hand; treat the missing-version error as a warning.

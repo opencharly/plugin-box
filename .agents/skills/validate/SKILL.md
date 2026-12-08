@@ -20,8 +20,8 @@ schema's single source is `/charly-internals:go`.
 2. **The schema is CUE-single-source.** The `@go()`-annotated `spec/schema/*.cue` defs are the sole
    source for both the Go params and the load-time validation, so a validated field changes in CUE
    and is regenerated (`charly task cue-gen`); the authoring surface is node-form only
-   (`<name>: {<kind>: …}`), and a legacy kind-keyed document is rejected at load with a
-   `charly migrate` hint.
+   (`<name>: {<kind>: …}`), and a document that keys its top level by kind rather than by entity
+   name is rejected at load with a `charly migrate` hint.
 3. **Enabled images only, unless asked.** The default pass covers enabled images;
    `--include-disabled` extends it to `enabled: false` images without modifying the file.
 4. **There is no `box:` kind.** Images and layers are both `candy:` nodes (an image carries
@@ -78,7 +78,7 @@ schema's single source is `/charly-internals:go`.
 | `PATH must not be set directly` | `env: {PATH: …}` | Use `path_append:` |
 | `duplicate volume name` | Two mounts in one candy share a name | Rename one |
 | An undeclared volume in a local `volume:` entry, or a local `path`/`sharing` | The local entry places a layer volume and carries only the backing (D-VOL-1) | Declare the volume (with its path and sharing) in the layer, and keep the local entry to `type`/`host` |
-| A document rejected at load with a `charly migrate` hint | The file is a legacy kind-keyed document | Run `charly migrate` (`/charly-build:migrate`) |
+| A document rejected at load with a `charly migrate` hint | The document keys its top level by kind rather than by entity name | Run `charly migrate` (`/charly-build:migrate`) |
 | A packaging node is rejected for a field beside `description:`/`packaging:` | A packaging node installs nothing (D-VAL-23) | Remove the extra field; a packaging node holds package metadata only |
 | A local candy is rejected for an empty description | Every local candy states a non-empty `description:` | Write one (see `/charly-image:layer`) |
 
@@ -89,7 +89,7 @@ schema's single source is `/charly-internals:go`.
 - `/charly-internals:go` — the CUE-single-source recipe (`spec/schema/*.cue` → `charly task
   cue-gen`).
 - `/charly-build:reconcile` — clears a remote-layer multi-version warning.
-- `/charly-build:migrate` — brings a legacy document to the current schema.
+- `/charly-build:migrate` — brings a document to the current schema.
 - `/charly-check:check` — the `check:` entry schema the validator applies.
 - Siblings: `/charly-build:build`, `/charly-build:generate`, `/charly-build:inspect`,
   `/charly-build:list`.
