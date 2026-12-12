@@ -16,7 +16,7 @@ import (
 
 func TestValidateDataCandiesChecksMountPointNames(t *testing.T) {
 	src := t.TempDir() // the data src dir exists, so only the volume rule can speak
-	mounts := rawbody.Encode(map[string]spec.MountPoint{"data": {Path: spec.AbsPath("/data")}}, "mounts")
+	mounts := rawbody.Encode(map[string]spec.MountPoint{"data": {Path: spec.GuestPath("/data")}}, "mounts")
 
 	run := func(dataVolume string) []string {
 		data := rawbody.Encode([]spec.CandyData{{Volume: dataVolume, Src: "."}}, "data")

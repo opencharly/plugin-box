@@ -392,12 +392,18 @@ func listRoutes(rp *spec.ResolvedProject) {
 	}
 }
 
-// listVolumes prints each candy's declared volumes (candy name + volume name + path).
+// listVolumes prints each candy's declared mount points: candy name, mount point name, guest path,
+// and the lease a writer takes (D-VOL-1, D-VOL-6) — its `lease:`, or the schema default
+// deploykit.DefaultVolumeLease when unwritten.
 func listVolumes(rp *spec.ResolvedProject) {
 	for _, name := range sortedKeys(rp.Candies) {
 		// The candy view carries mount points as an OPAQUE MAP; the key IS the name (D-VOL-1).
 		for mountName, mp := range rawbody.DecodeMap[spec.ResolvedCandyMount](rp.Candies[name].Volumes, "mounts") {
-			fmt.Printf("%s\t%s\t%s\n", name, mountName, mp.Path)
+			lease := mp.Lease
+			if lease == "" {
+				lease = deploykit.DefaultVolumeLease
+			}
+			fmt.Printf("%s\t%s\t%s\t%s\n", name, mountName, mp.Path, lease)
 		}
 	}
 }
