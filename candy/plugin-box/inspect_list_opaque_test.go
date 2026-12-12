@@ -19,8 +19,11 @@ func TestListVolumesAndAliasesDecodeTheOpaqueViews(t *testing.T) {
 	rp := &spec.ResolvedProject{
 		Candies: map[string]spec.CandyView{
 			"sshd": {
-				Name:    "sshd",
-				Volumes: rawbody.Encode(map[string]spec.MountPoint{"sshconf": {Path: spec.AbsPath("/etc/ssh")}}, "mounts"),
+				Name: "sshd",
+				Volumes: rawbody.Encode(map[string]spec.MountPoint{
+					"sshconf": {Path: spec.GuestPath("/etc/ssh")},
+					"cache":   {Path: spec.GuestPath("/var/cache/sshd"), Lease: "shared"},
+				}, "mounts"),
 				Aliases: rawbody.Encode([]spec.ResolvedCandyAlias{{Name: "sshd-alias", Command: "/usr/sbin/sshd"}}, "aliases"),
 			},
 		},
@@ -28,8 +31,11 @@ func TestListVolumesAndAliasesDecodeTheOpaqueViews(t *testing.T) {
 
 	t.Run("box list volumes", func(t *testing.T) {
 		out := captureStdout(t, func() { listVolumes(rp) })
-		if !strings.Contains(out, "sshd\tsshconf\t/etc/ssh") {
-			t.Fatalf("listVolumes printed %q, want the decoded volume row", out)
+		// An unwritten lease prints the schema default; a written one prints as written.
+		for _, row := range []string{"sshd\tsshconf\t/etc/ssh\texclusive\n", "sshd\tcache\t/var/cache/sshd\tshared\n"} {
+			if !strings.Contains(out, row) {
+				t.Fatalf("listVolumes printed %q, want the row %q", out, row)
+			}
 		}
 	})
 
