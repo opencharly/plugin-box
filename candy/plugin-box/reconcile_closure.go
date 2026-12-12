@@ -214,6 +214,11 @@ func filePins(path string) ([]refPin, error) {
 		}
 		out = append(out, refPin{repo: p.RepoPath, version: p.Version})
 	})
+	for _, d := range pluginEntries(&root) {
+		if d.release != nil {
+			out = append(out, refPin{repo: d.repoPath(), version: d.release.Value})
+		}
+	}
 	return out, nil
 }
 

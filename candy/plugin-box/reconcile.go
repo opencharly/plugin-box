@@ -90,6 +90,11 @@ func dispatchReconcile(args []string) error {
 			}
 			refVersions[p.repo][p.version] = true
 		}
+		for _, d := range pluginEntries(&root) {
+			if refVersions[d.repoPath()] == nil {
+				refVersions[d.repoPath()] = make(map[string]bool)
+			}
+		}
 	}
 	if len(refVersions) == 0 {
 		fmt.Println("no @github pins found — nothing to reconcile")
@@ -143,9 +148,19 @@ func dispatchReconcile(args []string) error {
 			rewrites = append(rewrites, rewrite{filepath.Base(f), s.Value, newRef})
 			edits = append(edits, pinEdit{line: s.Line, from: s.Value, to: newRef})
 		})
-		if len(edits) > 0 && !g.DryRun {
+		declared, err := pluginEdits(pluginEntries(root), target)
+		if err != nil {
+			return fmt.Errorf("%s: %w", f, err)
+		}
+		for _, e := range declared {
+			rewrites = append(rewrites, rewrite{filepath.Base(f), e.was(), e.becomes()})
+		}
+		if (len(edits) > 0 || len(declared) > 0) && !g.DryRun {
 			out, err := applyPinEdits(sources[f], edits)
 			if err != nil {
+				return fmt.Errorf("rewriting %s: %w", f, err)
+			}
+			if out, err = applyPluginEdits(out, declared); err != nil {
 				return fmt.Errorf("rewriting %s: %w", f, err)
 			}
 			if err := os.WriteFile(f, out, 0o644); err != nil {
@@ -212,10 +227,10 @@ var latestTagFn = func(repo string) (string, error) {
 }
 
 // reconcileTargetVersion picks the version every pin of repo should align to: the newest remote
-// tag when remote is set, else the newest already-referenced version (CalVer/semver via
-// refs.CompareSemver).
+// tag when remote is set or nothing references a version yet (a `plugin:` entry that names only its
+// repo), else the newest already-referenced version (CalVer/semver via refs.CompareSemver).
 func reconcileTargetVersion(remote bool, repo string, vers map[string]bool) (string, error) {
-	if remote {
+	if remote || len(vers) == 0 {
 		latest, err := latestTagFn(repo)
 		if err != nil {
 			return "", fmt.Errorf("resolving newest remote tag for %s: %w", repo, err)

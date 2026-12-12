@@ -25,7 +25,7 @@ out-of-process.
 | `command:labels:box` | `charly box labels <ref>` — the image's OCI labels |
 | `command:load:box` | `charly box load <target> <image>` — stream an image into a running pod's nested store |
 | `command:merge:box` | `charly box merge` — layer merging |
-| `command:reconcile:box` | `charly box reconcile` — align cross-repo `@github` pins |
+| `command:reconcile:box` | `charly box reconcile` — align cross-repo `@github` pins and write each `plugin:` entry's release and digest |
 | `command:feature:box` | `charly box feature run <image>` — build-scope Agent Driven Evaluation |
 
 The heavy build drive (`build:box` / `build:generate` / `build:ensure`) lives in
@@ -46,7 +46,7 @@ charly box list boxes
 ## Layout
 
 - `candy/plugin-box/` — the plugin module: `plugin.go`, `box.go`, `validate*.go`,
-  `inspect_list.go`, `box_load.go`, `merge_cmd.go`, `reconcile.go`,
+  `inspect_list.go`, `box_load.go`, `merge_cmd.go`, `reconcile.go`, `reconcile_plugins.go`,
   `cmd/serve/main.go`.
 - `candy/plugin-box/charly.yml` — the `plugin-box:` candy entity (`plugin:`
   block, `plan:` check).
