@@ -8,9 +8,9 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/opencharly/sdk/kit"
 	"github.com/opencharly/spec/proc"
 	"github.com/opencharly/spec/refs"
+	"github.com/opencharly/spec/spec"
 )
 
 // reconcile_plugins.go — the `plugin:` half of `charly box reconcile`, the one writer of a
@@ -25,7 +25,10 @@ type pluginEntry struct {
 	repoKey, repo, release, digest *yaml.Node
 }
 
-func (d pluginEntry) repoPath() string { return kit.DeclaredRepoPath(d.repo.Value) }
+func (d pluginEntry) repoPath() string {
+	path, _ := spec.NormalizeRepoSpec(d.repo.Value)
+	return path
+}
 
 // pluginEntries returns the entries of the document's own `plugin:` directive. A candy's nested
 // `plugin:` block is not one.
