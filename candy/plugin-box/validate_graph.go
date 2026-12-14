@@ -200,77 +200,6 @@ func validateEngineConfig(vc *vctx, e *vErr) {
 	}
 }
 
-// validatePortRelay validates candy port_relay declarations + the box-level socat requirement.
-func validatePortRelay(vc *vctx, e *vErr) {
-	for name := range vc.models {
-		m := vc.models[name]
-		if len(m.PortRelayPorts) == 0 {
-			continue
-		}
-		portSet := make(map[int]bool)
-		for _, port := range m.PortRelayPorts {
-			if portSet[port] {
-				e.Add("candy %q port_relay: duplicate port %d", name, port)
-			}
-			portSet[port] = true
-		}
-		v := vc.views[name]
-		if len(v.Endpoints) > 0 {
-			candyPorts := make(map[int]bool)
-			for _, ep := range v.Endpoints {
-				candyPorts[int(ep.Port)] = true
-			}
-			for _, port := range m.PortRelayPorts {
-				if !candyPorts[port] {
-					e.Add("candy %q port_relay: port %d is not the port of an endpoint the candy provides", name, port)
-				}
-			}
-		} else {
-			e.Add("candy %q port_relay: candy provides no endpoint (provide: {endpoint: …})", name)
-		}
-	}
-
-	for boxName := range vc.boxes {
-		resolved, err := deploykit.ResolveCandyOrder(vc.boxes[boxName].Candy, vc.dk, nil)
-		if err != nil {
-			continue
-		}
-		hasRelay, hasSocat := false, false
-		for _, candyName := range resolved {
-			m, ok := vc.models[candyName]
-			if !ok {
-				continue
-			}
-			if len(m.PortRelayPorts) > 0 {
-				hasRelay = true
-			}
-			if providesSocatRelay(m.Name) {
-				hasSocat = true
-			}
-		}
-		if hasRelay && !hasSocat {
-			e.Add("box %q: has port_relay candies but missing \"socat\" candy (add it to the box candies or as a dependency)", boxName)
-		}
-	}
-}
-
-// providesSocatRelay reports whether a resolved candy is the one that ships the
-// port_relay wrapper.
-//
-// The candy DECLARES itself as `socat:`, but a candy's declared node name does not
-// survive a remote scan: a remote candy is named by its REPO, so the standalone
-// opencharly/layer-socat arrives as "layer-socat" and nothing in the resolved set is
-// ever named "socat". Matching only the bare name is pre-cutover vocabulary from when
-// socat lived inside charly as candy/socat — post-cutover it made this rule fire on
-// every box that composes the relay correctly (measured: the three openclaw boxes in
-// distro-cachyos, which DO pull layer-socat through pod-openclaw's require:).
-//
-// Both spellings are accepted: a project that still carries a LOCAL socat candy is
-// named "socat", and the standalone repo is named "layer-socat".
-func providesSocatRelay(candyName string) bool {
-	return candyName == "socat" || candyName == "layer-socat"
-}
-
 // validateDataCandies checks data src dirs exist + per-box data-volume references + data_image constraints.
 func validateDataCandies(vc *vctx, e *vErr) {
 	for name := range vc.models {
@@ -333,9 +262,6 @@ func validateDataCandies(vc *vctx, e *vErr) {
 				}
 				if len(vc.views[candyName].Endpoints) > 0 {
 					e.Add("box %s: data_image includes candy %s which provides endpoints", imgName, candyName)
-				}
-				if len(m.PortRelayPorts) > 0 {
-					e.Add("box %s: data_image includes candy %s which has port_relay declarations", imgName, candyName)
 				}
 			}
 		}

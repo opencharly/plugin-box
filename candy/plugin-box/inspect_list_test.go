@@ -272,9 +272,6 @@ func TestListServices_InitSystemsPredicate(t *testing.T) {
 			"with-init": {
 				InitSystems: map[string]bool{"supervisord": true},
 			},
-			"with-relay": {
-				PortRelayPorts: []int{18789},
-			},
 			"with-dead-has-init": {
 				HasInit: true,
 			},
@@ -282,14 +279,14 @@ func TestListServices_InitSystemsPredicate(t *testing.T) {
 		},
 	}
 	out := captureStdout(t, func() { listServices(rp) })
-	for _, want := range []string{"with-init", "with-relay"} {
+	for _, want := range []string{"with-init"} {
 		if !strings.Contains(out, want) {
-			t.Errorf("listServices missing %q (init_systems/port_relay trigger):\n%s", want, out)
+			t.Errorf("listServices missing %q (init_systems trigger):\n%s", want, out)
 		}
 	}
 	for _, notWant := range []string{"with-dead-has-init", "plain"} {
 		if strings.Contains(out, notWant) {
-			t.Errorf("listServices listed %q (no init_systems/port_relay trigger):\n%s", notWant, out)
+			t.Errorf("listServices listed %q (no init_systems trigger):\n%s", notWant, out)
 		}
 	}
 }
