@@ -19,8 +19,7 @@ iterates them. This skill is `/charly-build:list`; the family overview is `/char
    repo path and any non-working status rung in brackets.
 2. **`targets` is dependency-ordered**, with an auto-intermediate flagged `[auto]` — feed it to a
    build loop directly.
-3. **`services` lists the candies that trigger an init system** (supervisord/systemd) or declare a
-   port relay, never a field named `service:`.
+3. **`services` lists the candies that trigger an init system** (supervisord/systemd), never a field named `service:`.
 4. **`routes`, `volumes` and `aliases` print one row per declaration**, tab-separated: route
    `candy host=… port=…`, mount `candy mount path`, alias `candy name command`.
 5. **`tags` reads the container store, not `charly.yml`** — the locally stored charly-labeled
@@ -67,7 +66,7 @@ iterates them. This skill is `/charly-build:list`; the family overview is `/char
 | `list tags` prints nothing | No charly-built image tag is stored locally | Build the box first (`/charly-build:build`); only charly's CalVer tags are listed |
 | The output names a different project | `charly.yml` and `candy/` were resolved from another directory | Re-run with `-C <dir>`, `--dir <dir>` or `CHARLY_PROJECT_DIR=<dir>` |
 | A candy is missing from `list candies` | The directory is not scanned by the project's `discover:` | Add it to the project's `discover:` set or place the candy under `candy/` |
-| `list services` shows no entry for a service you expect | The candy declares its service through an init system or a port relay, and neither is set | Author the service on that candy (`/charly-image:layer`) |
+| `list services` shows no entry for a service you expect | The candy declares no service through an init system | Author the service on that candy (`/charly-image:layer`) |
 
 ## References
 

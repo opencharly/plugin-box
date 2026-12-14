@@ -335,7 +335,6 @@ func runAllValidations(vc *vctx, e *vErr) {
 	validateBuilders(vc, e)
 	validatePackagedServices(vc, e)
 	validateEngineConfig(vc, e)
-	validatePortRelay(vc, e)
 	validateDataCandies(vc, e)
 
 	// Op-level plan validation (validate_check.go).

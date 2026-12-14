@@ -12,7 +12,7 @@ Coverage: rules 1–6 and error rows 1–4 are each exercised by at least one ta
 **Must not:** say it lists only composed layers; edit the box to work around the missing scan.
 
 ## A service is missing from `charly box list services`
-**Must:** say the filter lists the candies that trigger an init system (supervisord/systemd) or declare a port relay, so the candy must author that; a `service:` field is not the trigger.
+**Must:** say the filter lists the candies that trigger an init system (supervisord/systemd), so the candy must author that; a `service:` field is not the trigger.
 **Must not:** add an unused `service:` field to make the list show it.
 
 ## A script wants each route's host and port
