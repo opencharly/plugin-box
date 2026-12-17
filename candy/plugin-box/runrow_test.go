@@ -1,0 +1,101 @@
+package box
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/opencharly/sdk/kit"
+	pb "github.com/opencharly/spec/proto"
+	"google.golang.org/grpc"
+)
+
+type fakeRunStream struct {
+	grpc.ServerStream
+	frames []*pb.TerminalFrame
+	sent   []*pb.TerminalFrame
+}
+
+func (f *fakeRunStream) Recv() (*pb.TerminalFrame, error) {
+	if len(f.frames) == 0 {
+		return nil, io.EOF
+	}
+	fr := f.frames[0]
+	f.frames = f.frames[1:]
+	return fr, nil
+}
+func (f *fakeRunStream) Send(fr *pb.TerminalFrame) error { f.sent = append(f.sent, fr); return nil }
+func (f *fakeRunStream) Context() context.Context        { return context.Background() }
+
+// TestRunRowDispatchesByHeaderKeyAndStreamsExit drives the run row for subcommand:validate:box:
+// the header key selects the word, the refusal reaches stderr, and the exit frame carries status 1.
+func TestRunRowDispatchesByHeaderKeyAndStreamsExit(t *testing.T) {
+	header, _ := json.Marshal(map[string]any{"call_id": "0123456789abcdef0123456789abcdef", "key": "subcommand:validate:box", "project": "sha256:" + strings.Repeat("0", 64), "deadline": "60s", "grace": "10s"})
+	input, _ := json.Marshal(map[string]any{"config": map[string]any{"args": []string{}}})
+	stream := &fakeRunStream{frames: []*pb.TerminalFrame{{InputJson: input, HeaderJson: header}}}
+	if err := (server{NewMeta()}).Run(stream); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if len(stream.sent) == 0 {
+		t.Fatal("Run sent no frames")
+	}
+	var sawStderr bool
+	for _, fr := range stream.sent {
+		var arm struct {
+			Chunk *struct {
+				Stream string `json:"stream"`
+				Data   string `json:"data"`
+			} `json:"chunk"`
+		}
+		if json.Unmarshal(fr.GetStreamJson(), &arm) == nil && arm.Chunk != nil && arm.Chunk.Stream == "stderr" && arm.Chunk.Data != "" {
+			sawStderr = true
+		}
+	}
+	if !sawStderr {
+		t.Fatalf("Run sent no stderr chunk for box validate: %+v", stream.sent)
+	}
+	var exit struct {
+		Exit *struct {
+			ExitStatus int `json:"exit_status"`
+		} `json:"exit"`
+	}
+	last := stream.sent[len(stream.sent)-1]
+	if err := json.Unmarshal(last.GetStreamJson(), &exit); err != nil || exit.Exit == nil || exit.Exit.ExitStatus != 1 {
+		t.Fatalf("last frame = %s, want exit_status 1", last.GetStreamJson())
+	}
+}
+
+// TestRunRowServesNewCandy drives a successful command through the run row: the header key
+// selects `new`, the args run the scaffold, and the final exit frame carries status 0.
+func TestRunRowServesNewCandy(t *testing.T) {
+	dir := t.TempDir()
+	if err := kit.ScaffoldProject(dir); err != nil {
+		t.Fatalf("ScaffoldProject: %v", err)
+	}
+	t.Chdir(dir)
+	header, _ := json.Marshal(map[string]any{"call_id": "0123456789abcdef0123456789abcdef", "key": "subcommand:new:box", "project": "sha256:" + strings.Repeat("0", 64), "deadline": "60s", "grace": "10s"})
+	input, _ := json.Marshal(map[string]any{"config": map[string]any{"args": []string{"candy", "my-candy"}}})
+	stream := &fakeRunStream{frames: []*pb.TerminalFrame{{InputJson: input, HeaderJson: header}}}
+	if err := (server{NewMeta()}).Run(stream); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if len(stream.sent) == 0 {
+		t.Fatal("Run sent no frames")
+	}
+	var exit struct {
+		Exit *struct {
+			ExitStatus int `json:"exit_status"`
+		} `json:"exit"`
+	}
+	last := stream.sent[len(stream.sent)-1]
+	if err := json.Unmarshal(last.GetStreamJson(), &exit); err != nil || exit.Exit == nil || exit.Exit.ExitStatus != 0 {
+		t.Fatalf("last frame = %s, want exit_status 0", last.GetStreamJson())
+	}
+	if _, err := os.Stat(filepath.Join(dir, "candy", "my-candy", "charly.yml")); err != nil {
+		t.Fatalf("scaffolded candy file missing: %v", err)
+	}
+}

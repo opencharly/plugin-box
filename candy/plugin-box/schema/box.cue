@@ -13,10 +13,10 @@
 // NO `cue exp gengotypes` artifact — it is the SERVED documentation/config surface,
 // not a code-generation source.
 //
-// It DOCUMENTS the `command:<word>:box` surface: the `box` parent, its twelve words, and `list`'s own subcommand catalog.
+// It DOCUMENTS the `subcommand:<word>:box` surface: the `box` parent, its twelve words, and `list`'s own subcommand catalog.
 #BoxPlugin: {
 	// The command group every word below NESTS under — part of each capability's
-	// declared IDENTITY (`command:<word>:box`), keyed by charly's provider registry.
+	// declared IDENTITY (`subcommand:<word>:box`), keyed by charly's provider registry.
 	parent: "box"
 
 	// The command words this plugin serves, all nested under `parent`. A command's

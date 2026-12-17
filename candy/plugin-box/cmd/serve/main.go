@@ -11,4 +11,4 @@ import (
 	"github.com/opencharly/sdk"
 )
 
-func main() { sdk.Main(box.NewProvider(), box.NewMeta(), box.CliMain) }
+func main() { sdk.Main(box.NewServer(), box.CLIMain) }
