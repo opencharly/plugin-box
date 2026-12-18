@@ -32,7 +32,7 @@ func dispatchBoxCommand(hc *hostClient, word string, args []string) error {
 		return dispatchReconcile(args)
 	case "validate":
 		return dispatchValidate(hc, args)
-	case "generate", "pull", "build", "inspect", "list", "merge", "feature":
+	case "build", "pull", "push", "inspect", "list", "merge", "set", "add-candy", "rm-candy", "write", "cat":
 		return fmt.Errorf("box %s: not ported in this slice; its producer/row dependency is tracked in opencharly/plugin-box#152", word)
 	default:
 		return fmt.Errorf("box: unknown command word %q", word)

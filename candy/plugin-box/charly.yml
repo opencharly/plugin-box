@@ -1,26 +1,15 @@
 plugin-box:
     candy:
         description: |-
-            The `charly box …` command plugin: it owns the twelve nested subcommands under the
-            `box` parent as `subcommand:<word>:box` capabilities on the released CharlyServer
-            method table (DESIGN §4.2, D-ROLE-6). `box new`, `box labels`, `box load` and
-            `box reconcile` run on this slice; `box validate` refuses loudly pending the D-PLUG-6
-            plugin-closure host row (DESIGN §4.6, opencharly/opencharly#2133); the remaining box
-            words refuse until their producer rows land.
+            The `charly box …` command plugin: it serves the one word `box` as the `subcommand:box`
+            capability on the released CharlyServer method table (DESIGN §4.2, D-PLUG-1); the box
+            subcommands are its grammar (§22). `box new`, `box labels`, `box load` and
+            `box reconcile` run; `box validate` refuses loudly because the D-PLUG-6 plugin-closure
+            host method (DESIGN §4.6, opencharly/opencharly#2133) is not served by the host; every
+            other DESIGN §22 subcommand refuses with an error naming opencharly/plugin-box#152.
         plugin:
             providers:
-                - subcommand:generate:box
-                - subcommand:validate:box
-                - subcommand:new:box
-                - subcommand:pull:box
-                - subcommand:build:box
-                - subcommand:inspect:box
-                - subcommand:list:box
-                - subcommand:labels:box
-                - subcommand:load:box
-                - subcommand:merge:box
-                - subcommand:reconcile:box
-                - subcommand:feature:box
+                - subcommand:box
             source: github.com/opencharly/plugin-box/candy/plugin-box
         plan:
             - # ADE check: a deterministic build-context check that does NOT depend on the host
@@ -38,14 +27,13 @@ plugin-box:
 #
 # Each is a ROUTING-ONLY node: `name`/`family`/`owner`, plus the `triggers:` that
 # generate its DISPATCHER.md row WHERE THE SKILL IS ROUTED. The skills here document the
-# commands this plugin currently serves (`load`, `new`, `reconcile`); the unported box
-# words' skills return with their handlers. The prose is the skill FILE at
+# served commands that carry a skill (`load`, `new`, `reconcile`). The prose is the skill FILE at
 # `<repo root>/.agents/skills/<name>/SKILL.md`, never an inline `description:` or
 # `content:` — an inline body that disagrees with its file is a hard error in the
 # marketplace generator (`candy/plugin-marketplace/skillfile.go`), and copying a
 # body back into the node is how a skill drifts from its own file.
 #
-# `owner:` names THIS candy, because this candy IS the `subcommand:*:box` provider
+# `owner:` names THIS candy, because this candy IS the `subcommand:box` provider
 # these skills document. It composes no image — it is listed in the charly
 # providers registry (`charly/charly/charly.yml`), never in a box's `candy:`
 # chain — so these nodes add no entry to any `ai.opencharly.skill` OCI label;

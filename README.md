@@ -1,28 +1,26 @@
 # plugin-box
 
-The `charly box` command plugin for OpenCharly — twelve nested subcommands under the shared `box`
-command group.
+The `charly box` command plugin for OpenCharly — the one word `box` and its subcommands.
 
-`charly box` is a shared group whose subcommands have different owners: core's `BoxCmd` is the
-attachment holder, `plugin-authoring` contributes the authoring words, and this plugin contributes
-the twelve build-mode words. Each word is a `subcommand:<word>:box` capability on the released
-method-table `pb.CharlyServer` (DESIGN §4.2, D-ROLE-6); the plugin answers `describe` and the one
-streaming `run` row, and runs in the same way compiled into charly or served out-of-process.
+`charly box` is served by this plugin as the `subcommand:box` capability on the released
+method-table `pb.CharlyServer` (DESIGN §4.2, D-PLUG-1); the plugin answers `describe` and the one
+streaming `run` row, and runs in the same way compiled into charly or served out-of-process. The
+first `config.args` element names the subcommand.
 
 ## What it provides
 
-| Capability | Surface |
+| Subcommand | Surface |
 |---|---|
-| `subcommand:new:box` | `charly box new candy\|project\|box` — the scaffold engine |
-| `subcommand:labels:box` | `charly box labels <ref>` — the image's OCI labels |
-| `subcommand:load:box` | `charly box load <target> <image>` — stream an image into a running pod's nested store |
-| `subcommand:reconcile:box` | `charly box reconcile` — align cross-repo `@github` pins and write each `plugin:` entry's release and digest |
-| `subcommand:validate:box` | `charly box validate` — the D-PLUG-6 plugin-closure report |
-| `subcommand:generate:box`, `subcommand:pull:box`, `subcommand:build:box`, `subcommand:inspect:box`, `subcommand:list:box`, `subcommand:merge:box`, `subcommand:feature:box` | declared box words whose handlers are not yet served; they refuse with a loud not-ported error |
+| `new` | `charly box new candy\|project\|box` — the scaffold engine |
+| `labels` | `charly box labels <ref>` — the image's OCI labels |
+| `load` | `charly box load <target> <image>` — stream an image into a running pod's nested store |
+| `reconcile` | `charly box reconcile` — align cross-repo `@github` pins and write each `plugin:` entry's release and digest |
+| `validate` | `charly box validate` — the D-PLUG-6 plugin-closure report |
+| `build`, `pull`, `push`, `inspect`, `list`, `merge`, `set`, `add-candy`, `rm-candy`, `write`, `cat` | the remaining DESIGN §22 subcommands; each refuses with an error naming opencharly/plugin-box#152; an unknown word is refused as unknown |
 
-`box validate` refuses with an explicit diagnostic while the D-PLUG-6 closure host row
-(`DESIGN §4.6`, opencharly/opencharly#2133) is not yet signed and served; it never fabricates a
-tree. The remaining box words land with their producer rows.
+`box validate` refuses with an explicit diagnostic because the D-PLUG-6 closure host method
+(`DESIGN §4.6`, opencharly/opencharly#2133) is not served by the host; it never fabricates a
+tree.
 
 ## How to use it
 

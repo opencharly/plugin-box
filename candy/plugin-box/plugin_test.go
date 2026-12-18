@@ -13,38 +13,20 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// TestNewMetaDeclaresNestedSubcommands proves Describe advertises the twelve nested box
-// subcommands on DESIGN's subcommand role with the parent identity and the list catalog.
-func TestNewMetaDeclaresNestedSubcommands(t *testing.T) {
+// TestNewMetaDeclaresTheBoxWord proves Describe advertises exactly one capability, the word `box`
+// on DESIGN's subcommand role (D-PLUG-1), with no parent and no per-word entries.
+func TestNewMetaDeclaresTheBoxWord(t *testing.T) {
 	caps, err := NewMeta().Describe(context.Background(), &pb.Empty{})
 	if err != nil {
 		t.Fatalf("Describe: %v", err)
 	}
-	got := map[string]bool{}
-	for _, c := range caps.GetProvided() {
-		if c.GetClass() != "subcommand" {
-			t.Errorf("capability %s:%s is class %q, want subcommand", c.GetClass(), c.GetWord(), c.GetClass())
-		}
-		if c.GetCommandParent() != "box" {
-			t.Errorf("subcommand:%s command_parent = %q, want box", c.GetWord(), c.GetCommandParent())
-		}
-		if c.GetInputDef() != "" {
-			t.Errorf("subcommand:%s carries InputDef %q; command args are pass-through", c.GetWord(), c.GetInputDef())
-		}
-		if c.GetWord() == "list" {
-			if len(c.GetSubcommands()) != len(boxListSubcommands) {
-				t.Errorf("list subcommands = %d, want %d", len(c.GetSubcommands()), len(boxListSubcommands))
-			}
-		}
-		got[c.GetWord()] = true
+	got := caps.GetProvided()
+	if len(got) != 1 {
+		t.Fatalf("want exactly one capability, got %d: %v", len(got), got)
 	}
-	for _, want := range []string{"generate", "validate", "new", "pull", "build", "inspect", "list", "labels", "load", "merge", "reconcile", "feature"} {
-		if !got[want] {
-			t.Errorf("Describe missing subcommand:%s (got %v)", want, got)
-		}
-	}
-	if len(caps.GetProvided()) != 12 {
-		t.Errorf("want 12 subcommand capabilities, got %d", len(caps.GetProvided()))
+	c := got[0]
+	if c.GetClass() != "subcommand" || c.GetWord() != "box" || c.GetCommandParent() != "" {
+		t.Errorf("capability = %s:%s parent %q, want subcommand:box with no parent", c.GetClass(), c.GetWord(), c.GetCommandParent())
 	}
 }
 

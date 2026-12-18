@@ -1,7 +1,7 @@
-// Package box is the charly plugin that owns the `charly box <word>` command group's subcommands
-// (DESIGN §22, D-PLUG-1). It serves each box word as a `subcommand:<word>:box` capability nested
-// under core's `box` command group (D-ROLE-6), on the released method-table CharlyServer: sdk.Meta
-// answers describe and Run answers the one `run` streaming row (DESIGN §4.2, D-PROTO-10).
+// Package box is the charly plugin that owns the `charly box` command (DESIGN §22, D-PLUG-1). It
+// serves the one word `box` as a `subcommand:box` capability on the released method-table
+// CharlyServer: sdk.Meta answers describe and Run answers the one `run` streaming row (DESIGN §4.2,
+// D-PROTO-10); the first argument of the run input names the box subcommand.
 package box
 
 import (
@@ -17,34 +17,11 @@ import (
 //go:embed schema/*.cue
 var schemaFS embed.FS
 
-// boxCommandWords is the set of command words this plugin serves, all nested under `box`.
-var boxCommandWords = []string{"generate", "validate", "new", "pull", "build", "inspect", "list", "labels", "load", "merge", "reconcile", "feature"}
-
-// boxListSubcommands is the `charly box list <sub>` catalog (DESIGN §22), declared on the `list`
-// capability so the host builds the nested grammar and the CLI model's box.list leaves.
-var boxListSubcommands = []sdk.CLISubcommand{
-	{Name: "boxes", Help: "List enabled boxes"},
-	{Name: "candies", Help: "List every scanned candy"},
-	{Name: "targets", Help: "List build targets in dependency order"},
-	{Name: "services", Help: "List candies that trigger an init system"},
-	{Name: "routes", Help: "List candies that declare a route"},
-	{Name: "volumes", Help: "List candies' declared volumes"},
-	{Name: "aliases", Help: "List candies' declared aliases"},
-	{Name: "tags", Help: "List an image's tags in local podman storage"},
-}
-
-// NewMeta returns the shared describe half of this plugin's CharlyServer: its twelve nested
-// `subcommand:<word>:box` capabilities and the plugin's CUE schema.
+// NewMeta returns the shared describe half of this plugin's CharlyServer: the one `subcommand:box`
+// capability (DESIGN D-PLUG-1: a plugin serves exactly one word; §22's `box` words are that word's
+// grammar) and the plugin's CUE schema.
 func NewMeta() *sdk.Meta {
-	caps := make([]sdk.ProvidedCapability, 0, len(boxCommandWords))
-	for _, w := range boxCommandWords {
-		pc := sdk.ProvidedCapability{Class: "subcommand", Word: w, CommandParent: "box"}
-		if w == "list" {
-			pc.Subcommands = boxListSubcommands
-		}
-		caps = append(caps, pc)
-	}
-	return sdk.NewMeta(caps, schemaFS)
+	return sdk.NewMeta([]sdk.ProvidedCapability{{Class: "subcommand", Word: "box"}}, schemaFS)
 }
 
 // server serves the rows of the `subcommand` role this plugin provides: sdk.Meta answers

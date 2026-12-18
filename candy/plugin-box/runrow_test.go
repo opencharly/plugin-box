@@ -2,6 +2,7 @@ package box
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"io"
 	"os"
@@ -31,11 +32,11 @@ func (f *fakeRunStream) Recv() (*pb.TerminalFrame, error) {
 func (f *fakeRunStream) Send(fr *pb.TerminalFrame) error { f.sent = append(f.sent, fr); return nil }
 func (f *fakeRunStream) Context() context.Context        { return context.Background() }
 
-// TestRunRowDispatchesByHeaderKeyAndStreamsExit drives the run row for subcommand:validate:box:
-// the header key selects the word, the refusal reaches stderr, and the exit frame carries status 1.
+// TestRunRowDispatchesByHeaderKeyAndStreamsExit drives the run row with `validate` as the
+// first argument: the argument selects the word, the refusal reaches stderr, and the exit frame carries status 1.
 func TestRunRowDispatchesByHeaderKeyAndStreamsExit(t *testing.T) {
-	header, _ := json.Marshal(map[string]any{"call_id": "0123456789abcdef0123456789abcdef", "key": "subcommand:validate:box", "project": "sha256:" + strings.Repeat("0", 64), "deadline": "60s", "grace": "10s"})
-	input, _ := json.Marshal(map[string]any{"config": map[string]any{"args": []string{}}})
+	header, _ := json.Marshal(map[string]any{"call_id": "0123456789abcdef0123456789abcdef", "key": "subcommand:box", "project": "sha256:" + strings.Repeat("0", 64), "deadline": "60s", "grace": "10s"})
+	input, _ := json.Marshal(map[string]any{"config": map[string]any{"args": []string{"validate"}}})
 	stream := &fakeRunStream{frames: []*pb.TerminalFrame{{InputJson: input, HeaderJson: header}}}
 	if err := (server{NewMeta()}).Run(stream); err != nil {
 		t.Fatalf("Run: %v", err)
@@ -77,8 +78,8 @@ func TestRunRowServesNewCandy(t *testing.T) {
 		t.Fatalf("ScaffoldProject: %v", err)
 	}
 	t.Chdir(dir)
-	header, _ := json.Marshal(map[string]any{"call_id": "0123456789abcdef0123456789abcdef", "key": "subcommand:new:box", "project": "sha256:" + strings.Repeat("0", 64), "deadline": "60s", "grace": "10s"})
-	input, _ := json.Marshal(map[string]any{"config": map[string]any{"args": []string{"candy", "my-candy"}}})
+	header, _ := json.Marshal(map[string]any{"call_id": "0123456789abcdef0123456789abcdef", "key": "subcommand:box", "project": "sha256:" + strings.Repeat("0", 64), "deadline": "60s", "grace": "10s"})
+	input, _ := json.Marshal(map[string]any{"config": map[string]any{"args": []string{"new", "candy", "my-candy"}}})
 	stream := &fakeRunStream{frames: []*pb.TerminalFrame{{InputJson: input, HeaderJson: header}}}
 	if err := (server{NewMeta()}).Run(stream); err != nil {
 		t.Fatalf("Run: %v", err)
@@ -97,5 +98,45 @@ func TestRunRowServesNewCandy(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "candy", "my-candy", "charly.yml")); err != nil {
 		t.Fatalf("scaffolded candy file missing: %v", err)
+	}
+}
+
+// TestRunRowRefusals proves the run row refuses a call header that is not subcommand:box, a call
+// with no subcommand argument, and a subcommand word this slice has not ported (naming its tracker).
+func TestRunRowRefusals(t *testing.T) {
+	run := func(key string, args []string) (*fakeRunStream, error) {
+		header, _ := json.Marshal(map[string]any{"call_id": "0123456789abcdef0123456789abcdef", "key": key, "project": "sha256:" + strings.Repeat("0", 64), "deadline": "60s", "grace": "10s"})
+		input, _ := json.Marshal(map[string]any{"config": map[string]any{"args": args}})
+		stream := &fakeRunStream{frames: []*pb.TerminalFrame{{InputJson: input, HeaderJson: header}}}
+		return stream, (server{NewMeta()}).Run(stream)
+	}
+	if _, err := run("subcommand:validate:box", []string{"validate"}); err == nil {
+		t.Error("a nested subcommand key was served")
+	}
+	if _, err := run("subcommand:box", nil); err == nil {
+		t.Error("a call with no subcommand argument was served")
+	}
+	stream, err := run("subcommand:box", []string{"build"})
+	if err != nil {
+		t.Fatalf("Run(build): %v", err)
+	}
+	if len(stream.sent) < 2 {
+		t.Fatalf("build streamed no stderr chunk and exit frame: %+v", stream.sent)
+	}
+	var chunk struct {
+		Chunk *struct {
+			Stream string `json:"stream"`
+			Data   string `json:"data"`
+		} `json:"chunk"`
+	}
+	var sawTracker bool
+	for _, fr := range stream.sent {
+		if json.Unmarshal(fr.GetStreamJson(), &chunk) == nil && chunk.Chunk != nil && chunk.Chunk.Stream == "stderr" {
+			text, _ := base64.StdEncoding.DecodeString(chunk.Chunk.Data)
+			sawTracker = sawTracker || strings.Contains(string(text), "plugin-box#152")
+		}
+	}
+	if !sawTracker {
+		t.Fatalf("the unported build word did not name its tracker: %+v", stream.sent)
 	}
 }

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"strings"
 	"sync"
 
 	"github.com/opencharly/sdk"
@@ -14,9 +13,9 @@ import (
 	"github.com/opencharly/spec/transport"
 )
 
-// runrow.go — the `run` row of the nested `subcommand:<word>:box` keys (DESIGN §4.2, D-PROTO-10):
-// the first frame carries the call header (whose key names the word) and #RunInput{config} with
-// config.args; the command's stdout and stderr travel back as chunk frames and the final exit frame
+// runrow.go — the `run` row of the `subcommand:box` key (DESIGN §4.2, D-PROTO-10):
+// the first frame carries the call header and #RunInput{config} with config.args, whose first
+// element is the box subcommand; the command's stdout and stderr travel back as chunk frames and the final exit frame
 // carries the exit status.
 
 // Run answers the `run` row.
@@ -33,25 +32,28 @@ func (server) Run(stream pb.Charly_RunServer) error {
 			return fmt.Errorf("box run: decode call header: %w", err)
 		}
 	}
-	parts := strings.Split(header.Key, ":")
-	if len(parts) < 2 || parts[0] != "subcommand" {
-		return fmt.Errorf("box run: call header key %q is not a box subcommand", header.Key)
+	if header.Key != "subcommand:box" {
+		return fmt.Errorf("box run: call header key %q is not subcommand:box", header.Key)
 	}
-	word := parts[1]
 
 	var in spec.RunInput
 	if len(first.GetInputJson()) > 0 {
 		if err := json.Unmarshal(first.GetInputJson(), &in); err != nil {
-			return fmt.Errorf("box %s run: decode #RunInput: %w", word, err)
+			return fmt.Errorf("box run: decode #RunInput: %w", err)
 		}
 	}
 	var args []string
 	if raw, ok := in.Config["args"]; ok {
 		b, _ := json.Marshal(raw)
 		if err := json.Unmarshal(b, &args); err != nil {
-			return fmt.Errorf("box %s run: decode config.args: %w", word, err)
+			return fmt.Errorf("box run: decode config.args: %w", err)
 		}
 	}
+
+	if len(args) == 0 {
+		return fmt.Errorf("box run: no subcommand in config.args")
+	}
+	word, args := args[0], args[1:]
 
 	ctx := stream.Context()
 	var exec *sdk.Executor

@@ -13,20 +13,15 @@
 // NO `cue exp gengotypes` artifact — it is the SERVED documentation/config surface,
 // not a code-generation source.
 //
-// It DOCUMENTS the `subcommand:<word>:box` surface: the `box` parent, its twelve words, and `list`'s own subcommand catalog.
+// It DOCUMENTS the `subcommand:box` surface: the one word `box` and the subcommands of its grammar
+// (DESIGN §22).
 #BoxPlugin: {
-	// The command group every word below NESTS under — part of each capability's
-	// declared IDENTITY (`subcommand:<word>:box`), keyed by charly's provider registry.
-	parent: "box"
+	// The one word this plugin serves (D-PLUG-1), declared as `subcommand:box`.
+	word: "box"
 
-	// The command words this plugin serves, all nested under `parent`. A command's
-	// args are pass-through CLI tokens (there is no typed plugin_input), so these
-	// words ARE this plugin's authored declaration surface.
-	commands: ["generate", "validate", "new", "pull", "build", "inspect", "list", "labels", "load", "merge", "reconcile", "feature"]
-
-	// The `list` word's own subcommand catalog (F-CLI-NEST), declared so the host
-	// builds a real nested Kong grammar + the `box.list.*` MCP tools.
-	listSubcommands: ["boxes", "candies", "targets", "services", "routes", "volumes", "aliases", "tags"]
+	// The subcommands of the `box` grammar. A command's args are pass-through CLI tokens (there is
+	// no typed plugin_input); the first token names the subcommand.
+	commands: ["build", "validate", "new", "pull", "push", "inspect", "list", "load", "merge", "reconcile", "set", "add-candy", "rm-candy", "write", "cat", "labels"]
 
 	// What the plugin does, in one line (the public-docs surface).
 	contract: string & !=""
