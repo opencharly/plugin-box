@@ -12,7 +12,6 @@ first `config.args` element names the subcommand.
 | Subcommand | Surface |
 |---|---|
 | `new` | `charly box new candy\|project\|box` — the scaffold engine |
-| `labels` | `charly box labels <ref>` — the image's OCI labels |
 | `load` | `charly box load <target> <image>` — stream an image into a running pod's nested store |
 | `reconcile` | `charly box reconcile` — align cross-repo `@github` pins and write each `plugin:` entry's release and digest |
 | `validate` | `charly box validate` — the D-PLUG-6 plugin-closure report |
@@ -26,22 +25,21 @@ error. The command computes nothing: with no host service attached it fails nami
 
 ## How to use it
 
-The commands are compiled in or served out-of-process by the host — no candy composition is
-needed:
+A project uses `charly box` with no candy of its own: the host serves the commands from this
+plugin:
 
 ```bash
 charly box new box my-app --base arch-image --candy my-svc
-charly box labels my-app
 charly box load my-target my-app
 charly box reconcile
 ```
 
 ## Layout
 
-- `candy/plugin-box/` — the plugin module: `plugin.go`, `runrow.go`, `box.go`, `box_load.go`,
-  `validate.go`, `reconcile.go`, `reconcile_plugins.go`, `cmd/serve/main.go`.
-- `candy/plugin-box/charly.yml` — the `plugin-box:` candy entity (`plugin:` block, `plan:` check).
-- `charly.yml` — the root project manifest (`discover: candy`).
+- `charly.yml` — the plugin candy at the repository root (DESIGN §4.1): `module:`, `provide:`
+  and the `step:` check, with the skill nodes.
+- `plugin.go`, `runrow.go`, `box.go`, `box_load.go`, `validate.go`, `reconcile.go`,
+  `reconcile_plugins.go`, `cmd/serve/main.go` — the Go module `github.com/opencharly/plugin-box`.
 - `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
 
 ## Related

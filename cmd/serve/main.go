@@ -7,7 +7,7 @@
 package main
 
 import (
-	box "github.com/opencharly/plugin-box/candy/plugin-box"
+	box "github.com/opencharly/plugin-box"
 	"github.com/opencharly/sdk"
 )
 

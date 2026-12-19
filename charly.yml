@@ -1,4 +1,52 @@
-# Makes this plugin repo a PROJECT so its candy is scanned and validated.
-discover:
-    - path: candy
-      recursive: true
+plugin-box:
+    description: |-
+        The `charly box …` command plugin: it serves the one word `box` as the `subcommand:box`
+        capability on the released CharlyServer method table (DESIGN §4.2, D-PLUG-1); the box
+        subcommands are its grammar (§22). `box new`, `box load` and
+        `box reconcile` run; `box validate` prints the D-PLUG-6 plugin closure core serves through the
+        host `closure` method (DESIGN §4.6); every other DESIGN §22 subcommand refuses with an
+        error saying it is not ported and naming its tracker.
+    module: github.com/opencharly/plugin-box
+    provide:
+        subcommand: {box: {}}
+    step:
+        - # ADE check: a deterministic build-context check that does NOT depend on the host
+          # reverse channel. It mirrors candy/plugin-alias's pattern — a trivial build-context
+          # `command` (the built-in command CHECK verb) running `true`. The Go tests in
+          # the repository root exercise the method-table server, the run row and the pure handlers.
+          check: the box command plugin ships the method-table server over a buildable Go module and its Go tests pass
+          command: "true"
+
+# ---------------------------------------------------------------------------
+# The `charly box …` VERB skills — authored beside the handlers they document.
+#
+# Each is a `skill:` node named for its skill, with `description`, `family` and `owner`, plus the
+# `trigger` list that generates its DISPATCHER.md row WHERE THE SKILL IS ROUTED. The skills here document the
+# served commands that carry a skill (`load`, `new`, `reconcile`). The prose is the skill FILE at
+# `<repo root>/.agents/skills/<name>/SKILL.md`; the node carries only the routing description.
+#
+# `owner:` names THIS candy, because this candy IS the `subcommand:box` provider
+# these skills document. It composes no image — it is listed in the charly
+# providers registry (`charly/charly/charly.yml`), never in a box's `candy:`
+# chain — so these nodes add no entry to any `ai.opencharly.skill` OCI label;
+# the bodies reach consumers through the generated marketplace corpus.
+# ---------------------------------------------------------------------------
+load:
+    skill:
+        description: "When a locally-built image must reach the NESTED podman store inside a running pod (a candybox running its own containers). `charly box load <target> <image>` — the container twin of `charly vm cp-box`."
+        family: build
+        owner: plugin-box
+        trigger:
+            - '`charly box load` / delivering an image into a pod''s NESTED podman store / nested-podman-socket / the container twin of `charly vm cp-box`'
+new:
+    skill:
+        description: "Scaffold new candies, boxes, and whole projects with template files — `charly box new {project, box, candy}`, creating projects/boxes/candies, scaffolding directories."
+        family: build
+        owner: plugin-box
+reconcile:
+    skill:
+        description: "When @github layer/namespace pins drift across repos and the resolver emits 'referenced at multiple versions' warnings — `charly box reconcile` aligns every pin of a repo to one version, and writes the release and digest of each `plugin:` entry."
+        family: build
+        owner: plugin-box
+        trigger:
+            - '`charly box reconcile` / cross-repo `@github` pin alignment / candy-version-mismatch cleanup'

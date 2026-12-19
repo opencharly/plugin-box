@@ -36,7 +36,7 @@ import (
 // This word needs NO host reverse-channel coupling at all — it operates purely over sdk/kit
 // (FileExists/IsGitSubmoduleDir/SortStrings/GitLatestTag/RepoGitURL/CompareSemver) +
 // sdk/deploykit (IsRemoteCandyRef/StripVersion) + sdk/spec (ParseRemoteRef) + stdlib
-// filesystem/YAML, exactly like the `new`/`labels` words above — zero HostBuild, zero
+// filesystem/YAML, exactly like the `new` word above — zero HostBuild, zero
 // InvokeProvider, zero core reentry.
 
 // reconcileGrammar is the `charly box reconcile [--dry-run] [--remote] [--closure]` CLI surface.
