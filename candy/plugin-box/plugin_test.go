@@ -30,14 +30,6 @@ func TestNewMetaDeclaresTheBoxWord(t *testing.T) {
 	}
 }
 
-// TestValidateRefusesUntilClosureRow proves box validate fails loudly (exit 1) instead of
-// reporting a fabricated closure tree while the D-PLUG-6 host row is not yet signed.
-func TestValidateRefusesUntilClosureRow(t *testing.T) {
-	if err := dispatchBoxCommand(&hostClient{ctx: context.Background()}, "validate", nil); err == nil {
-		t.Fatal("box validate succeeded without the D-PLUG-6 closure host row")
-	}
-}
-
 // TestNewBoxScaffoldsFromAndRequire proves `box new box` writes the DESIGN node form through the
 // current kit.AddBox signature: from the named source and require the listed candies.
 func TestNewBoxScaffoldsFromAndRequire(t *testing.T) {

@@ -28,8 +28,8 @@ Canonical files:
 
 - `go build ./...` in `candy/plugin-box/` — compile the plugin module.
 - `go test ./...` in `candy/plugin-box/` — the plugin's Go tests.
-- `charly box validate` at the repo root — the structural check; it needs the D-PLUG-6 closure host
-  method, and a plugin without it refuses loudly with a diagnostic naming that method.
+- `charly box validate` at the repo root — the plugin-closure report core answers through the host
+  `closure` method (D-PLUG-6); a failing exit means a project-declared plugin nothing uses.
 - The merge gate is the **org-wide** `charly/pr-validator` (required check `validate / validate`,
   defined in `opencharly/.github`); this repo has **no** per-repo candy gate.
 
@@ -41,8 +41,8 @@ Canonical files:
   element selects the subcommand.
 - The plugin reaches core only through the host service (`hostClient`); it has no provider-API
   entry points such as `InvokeProvider`/`HostBuild` and no core reentry.
-- `box validate` is the D-PLUG-6 plugin-closure report owned by core; it refuses loudly while the
-  closure host method (opencharly/opencharly#2133) is not served by the host.
+- `box validate` formats the D-PLUG-6 plugin-closure report core computes; it holds no closure logic
+  of its own and reaches it only through `Executor.Closure`.
 
 ## Landing
 

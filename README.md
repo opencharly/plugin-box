@@ -18,9 +18,11 @@ first `config.args` element names the subcommand.
 | `validate` | `charly box validate` — the D-PLUG-6 plugin-closure report |
 | `build`, `pull`, `push`, `inspect`, `list`, `merge`, `set`, `add-candy`, `rm-candy`, `write`, `cat` | the remaining DESIGN §22 subcommands; each refuses with an error naming opencharly/plugin-box#152; an unknown word is refused as unknown |
 
-`box validate` refuses with an explicit diagnostic because the D-PLUG-6 closure host method
-(`DESIGN §4.6`, opencharly/opencharly#2133) is not served by the host; it never fabricates a
-tree.
+`box validate` asks core for the plugin closure of the project through the host `closure` method
+(DESIGN §4.6, D-PLUG-6) and prints it: one block per plugin with its repository and release (or its
+repository override), how it runs, whether the project uses it, the registry keys it provides and
+every declaring path. A plugin the project's own `plugin:` list declares and nothing uses is an
+error. The command computes nothing: with no host service attached it fails naming the method.
 
 ## How to use it
 
