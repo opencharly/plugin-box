@@ -35,7 +35,7 @@ Canonical files:
 
 ## Modify this repo
 
-- The plugin serves ONE word, `box` (D-PLUG-1); a new box subcommand is a case of the dispatcher
+- The plugin serves ONE word, `box` (D-PLUG-1); a new box subcommand is a case of `dispatchBoxCommand` in `candy/plugin-box/box.go`
   and part of the `box` grammar of DESIGN §22, never a second capability.
 - The plugin serves `describe` through `sdk.Meta` and the streaming `run` row; the first `config.args`
   element selects the subcommand.

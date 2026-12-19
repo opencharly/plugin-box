@@ -16,7 +16,7 @@ first `config.args` element names the subcommand.
 | `load` | `charly box load <target> <image>` — stream an image into a running pod's nested store |
 | `reconcile` | `charly box reconcile` — align cross-repo `@github` pins and write each `plugin:` entry's release and digest |
 | `validate` | `charly box validate` — the D-PLUG-6 plugin-closure report |
-| `build`, `pull`, `push`, `inspect`, `list`, `merge`, `set`, `add-candy`, `rm-candy`, `write`, `cat` | the remaining DESIGN §22 subcommands; each refuses with an error naming opencharly/plugin-box#152; an unknown word is refused as unknown |
+| `build`, `pull`, `push`, `inspect`, `list`, `merge`, `set`, `add-candy`, `rm-candy`, `write`, `cat` | the remaining DESIGN §22 subcommands; each refuses with an error saying the subcommand is not ported and naming its tracker; an unknown word is refused as unknown |
 
 `box validate` asks core for the plugin closure of the project through the host `closure` method
 (DESIGN §4.6, D-PLUG-6) and prints it: one block per plugin with its repository and release (or its
