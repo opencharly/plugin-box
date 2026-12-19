@@ -55,7 +55,9 @@ func (server) Run(stream pb.Charly_RunServer) error {
 	}
 	word, args := args[0], args[1:]
 
-	ctx := stream.Context()
+	// The served call header threads into the context the host relay reads (D-PROTO-12): without
+	// it the sdk refuses to relay a host row.
+	ctx := sdk.ContextWithCallHeader(stream.Context(), first.GetHeaderJson())
 	var exec *sdk.Executor
 	closer := func() {}
 	if e, ok := sdk.ExecutorFromContext(ctx); ok {

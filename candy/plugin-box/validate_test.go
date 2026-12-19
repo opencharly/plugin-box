@@ -117,3 +117,67 @@ func TestValidateReadsTheHostClosureRow(t *testing.T) {
 		t.Fatal("a closure reply without a plugin list must fail, not print an empty closure")
 	}
 }
+
+// headerCheckingHost is a host that answers the closure row and records the call header the
+// relay sent with it.
+type headerCheckingHost struct {
+	pb.CharlyClient
+	reply  []byte
+	header []byte
+}
+
+func (h *headerCheckingHost) Closure(_ context.Context, in *pb.ClosureInput, _ ...grpc.CallOption) (*pb.ClosureOutput, error) {
+	h.header = in.GetHeaderJson()
+	return &pb.ClosureOutput{Closure: h.reply}, nil
+}
+
+// closureStream is a run stream whose context carries a host executor, as the in-process
+// placement provides it.
+type closureStream struct {
+	fakeRunStream
+	ctx context.Context
+}
+
+func (s *closureStream) Context() context.Context { return s.ctx }
+
+// TestRunRowRelaysTheServedHeaderToTheClosureRequest enters through the run row and proves the
+// core-issued call header reaches the closure request: the relay carries the served call's id and
+// project under the key `host:closure`, and a call without the header is refused by the run row.
+func TestRunRowRelaysTheServedHeaderToTheClosureRequest(t *testing.T) {
+	body, err := json.Marshal(closureReport())
+	if err != nil {
+		t.Fatalf("marshal report: %v", err)
+	}
+	host := &headerCheckingHost{reply: body}
+	ctx := sdk.ContextWithExecutor(context.Background(), sdk.NewInProcExecutor(host, ""))
+
+	served := map[string]any{"call_id": "0123456789abcdef0123456789abcdef", "key": "subcommand:box", "project": "sha256:" + strings.Repeat("0", 64)}
+	header, _ := json.Marshal(served)
+	input, _ := json.Marshal(map[string]any{"config": map[string]any{"args": []string{"validate"}}})
+	stream := &closureStream{fakeRunStream: fakeRunStream{frames: []*pb.TerminalFrame{{InputJson: input, HeaderJson: header}}}, ctx: ctx}
+	if err := (server{NewMeta()}).Run(stream); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	var sent struct {
+		CallID  string `json:"call_id"`
+		Key     string `json:"key"`
+		Project string `json:"project"`
+	}
+	if err := json.Unmarshal(host.header, &sent); err != nil {
+		t.Fatalf("the closure request carried no decodable header %q: %v", host.header, err)
+	}
+	if sent.CallID != served["call_id"] || sent.Project != served["project"] || sent.Key != "host:closure" {
+		t.Fatalf("closure request header = %+v, want the served call id and project under key host:closure", sent)
+	}
+
+	wrong, _ := json.Marshal(map[string]any{"call_id": served["call_id"], "key": "subcommand:other"})
+	bad := &closureStream{fakeRunStream: fakeRunStream{frames: []*pb.TerminalFrame{{InputJson: input, HeaderJson: wrong}}}, ctx: ctx}
+	if err := (server{NewMeta()}).Run(bad); err == nil {
+		t.Fatal("a run with the wrong header key must be refused")
+	}
+	none := &closureStream{fakeRunStream: fakeRunStream{frames: []*pb.TerminalFrame{{InputJson: input}}}, ctx: ctx}
+	if err := (server{NewMeta()}).Run(none); err == nil {
+		t.Fatal("a run with no header must be refused")
+	}
+}
