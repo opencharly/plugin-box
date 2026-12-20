@@ -21,7 +21,7 @@
 
 	// The subcommands of the `box` grammar. A command's args are pass-through CLI tokens (there is
 	// no typed plugin_input); the first token names the subcommand.
-	commands: ["build", "validate", "new", "pull", "push", "inspect", "list", "load", "merge", "reconcile", "set", "add-candy", "rm-candy", "write", "cat", "labels"]
+	commands: ["build", "validate", "new", "pull", "push", "inspect", "list", "load", "merge", "reconcile", "set", "add-candy", "rm-candy", "write", "cat"]
 
 	// What the plugin does, in one line (the public-docs surface).
 	contract: string & !=""
