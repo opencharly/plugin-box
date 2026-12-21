@@ -15,6 +15,8 @@ import (
 type hostClient struct {
 	ctx  context.Context
 	exec *sdk.Executor
+	// hostErr is why exec is nil when a host was expected: the error of reaching the host client.
+	hostErr error
 }
 
 // dispatchBoxCommand routes a box command word to its handler.

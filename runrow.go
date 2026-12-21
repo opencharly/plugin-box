@@ -10,7 +10,6 @@ import (
 	"github.com/opencharly/sdk"
 	pb "github.com/opencharly/spec/proto"
 	"github.com/opencharly/spec/spec"
-	"github.com/opencharly/spec/transport"
 )
 
 // runrow.go — the `run` row of the `subcommand:box` key (DESIGN §4.2, D-PROTO-10):
@@ -58,15 +57,11 @@ func (server) Run(stream pb.Charly_RunServer) error {
 	// The served call header threads into the context the host relay reads (D-PROTO-12): without
 	// it the sdk refuses to relay a host row.
 	ctx := sdk.ContextWithCallHeader(stream.Context(), first.GetHeaderJson())
-	var exec *sdk.Executor
-	closer := func() {}
-	if e, ok := sdk.ExecutorFromContext(ctx); ok {
-		exec = e
-	} else if client, conn, herr := transport.HostClient(); herr == nil {
-		exec = sdk.NewInProcExecutor(client, "")
-		closer = func() { _ = conn.Close() }
-	}
-	defer closer()
+	// The executor is the call context's, or the process's one host client over the descriptor core
+	// inherited (D-PROTO-2). Its connection is shared by every call of the process, so no call closes
+	// it. A host that is not reachable leaves exec nil and the cause in hostErr: a command that needs
+	// the host names it in its refusal.
+	exec, hostErr := sdk.ExecutorForInvoke(ctx, "")
 
 	var mu sync.Mutex
 	send := func(streamName string, p []byte) error {
@@ -99,7 +94,7 @@ func (server) Run(stream pb.Charly_RunServer) error {
 			}
 		}
 	}()
-	runErr := dispatchBoxCommand(&hostClient{ctx: ctx, exec: exec}, word, args)
+	runErr := dispatchBoxCommand(&hostClient{ctx: ctx, exec: exec, hostErr: hostErr}, word, args)
 	os.Stdout, os.Stderr = oldOut, oldErr
 	_ = w.Close()
 	wg.Wait()

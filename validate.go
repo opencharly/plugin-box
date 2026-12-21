@@ -24,7 +24,11 @@ func dispatchValidate(hc *hostClient, args []string) error {
 		return err
 	}
 	if hc == nil || hc.exec == nil {
-		return errors.New("box validate: no host service is attached; the plugin closure is answered by core's closure method")
+		const refusal = "box validate: no host service is attached; the plugin closure is answered by core's closure method"
+		if hc != nil && hc.hostErr != nil {
+			return fmt.Errorf("%s: %w", refusal, hc.hostErr)
+		}
+		return errors.New(refusal)
 	}
 	report, err := hc.exec.Closure(hc.ctx)
 	if err != nil {

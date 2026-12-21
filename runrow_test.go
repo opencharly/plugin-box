@@ -12,6 +12,7 @@ import (
 
 	"github.com/opencharly/sdk/kit"
 	pb "github.com/opencharly/spec/proto"
+	"github.com/opencharly/spec/transport"
 	"google.golang.org/grpc"
 )
 
@@ -67,6 +68,38 @@ func TestRunRowDispatchesByHeaderKeyAndStreamsExit(t *testing.T) {
 	last := stream.sent[len(stream.sent)-1]
 	if err := json.Unmarshal(last.GetStreamJson(), &exit); err != nil || exit.Exit == nil || exit.Exit.ExitStatus != 1 {
 		t.Fatalf("last frame = %s, want exit_status 1", last.GetStreamJson())
+	}
+}
+
+// TestRunRowValidateNamesWhyTheHostIsUnavailable proves the run row keeps the reason the host
+// client could not be reached and `validate` reports it: with no executor on the call context and no
+// descriptor in CHARLY_HOST_SOCKET, the refusal names the closure method and the variable, so a
+// missing host is a stated cause and not a silent one.
+func TestRunRowValidateNamesWhyTheHostIsUnavailable(t *testing.T) {
+	t.Setenv(transport.HostSocketEnv, "")
+	header, _ := json.Marshal(map[string]any{"call_id": "0123456789abcdef0123456789abcdef", "key": "subcommand:box", "project": "sha256:" + strings.Repeat("0", 64), "deadline": "60s", "grace": "10s"})
+	input, _ := json.Marshal(map[string]any{"config": map[string]any{"args": []string{"validate"}}})
+	stream := &fakeRunStream{frames: []*pb.TerminalFrame{{InputJson: input, HeaderJson: header}}}
+	if err := (server{NewMeta()}).Run(stream); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	var stderr strings.Builder
+	for _, fr := range stream.sent {
+		var arm struct {
+			Chunk *struct {
+				Stream string `json:"stream"`
+				Data   string `json:"data"`
+			} `json:"chunk"`
+		}
+		if json.Unmarshal(fr.GetStreamJson(), &arm) == nil && arm.Chunk != nil && arm.Chunk.Stream == "stderr" {
+			raw, _ := base64.StdEncoding.DecodeString(arm.Chunk.Data)
+			stderr.Write(raw)
+		}
+	}
+	for _, want := range []string{"closure method", transport.HostSocketEnv} {
+		if !strings.Contains(stderr.String(), want) {
+			t.Fatalf("the refusal must name %q; stderr = %q", want, stderr.String())
+		}
 	}
 }
 
