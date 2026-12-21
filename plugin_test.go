@@ -13,20 +13,15 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// TestNewMetaDeclaresTheBoxWord proves Describe advertises exactly one capability, the word `box`
-// on DESIGN's subcommand role (D-PLUG-1), with no parent and no per-word entries.
-func TestNewMetaDeclaresTheBoxWord(t *testing.T) {
-	caps, err := NewMeta().Describe(context.Background(), &pb.Empty{})
+// TestDescribeNamesTheBoxWord — the plugin names its module and the one method of its one key.
+func TestDescribeNamesTheBoxWord(t *testing.T) {
+	out, err := NewServer().Describe(context.Background(), &pb.Empty{})
 	if err != nil {
 		t.Fatalf("Describe: %v", err)
 	}
-	got := caps.GetProvided()
-	if len(got) != 1 {
-		t.Fatalf("want exactly one capability, got %d: %v", len(got), got)
-	}
-	c := got[0]
-	if c.GetClass() != "subcommand" || c.GetWord() != "box" || c.GetCommandParent() != "" {
-		t.Errorf("capability = %s:%s parent %q, want subcommand:box with no parent", c.GetClass(), c.GetWord(), c.GetCommandParent())
+	const want = `{"module":"github.com/opencharly/plugin-box","method":{"subcommand":{"box":["run"]}}}`
+	if got := string(out.GetDescribe()); got != want {
+		t.Fatalf("describe answered %s, want %s", got, want)
 	}
 }
 

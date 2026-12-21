@@ -1,178 +1,156 @@
 package box
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 )
 
-// TestImageReconcile_NewestReferenced is the regression guard for the cross-repo
-// pin-alignment tool: mixed pins of one repo collapse to the newest referenced
-// version, comments survive, and a second run is a no-op (idempotent). Default
-// mode is offline (newest-referenced), so the test is hermetic.
-func TestImageReconcile_NewestReferenced(t *testing.T) {
+const (
+	oldRelease = "v2026.001.0000"
+	newRelease = "v2026.002.0000"
+	someRev    = "3f1c0a9d2b4e6f8091a2b3c4d5e6f708192a3b4c"
+)
+
+// reconcileProject writes the documents of a project, runs the command with every host's newest
+// release being newRelease, and returns the project's directory and the repositories asked for.
+func reconcileProject(t *testing.T, docs map[string]string, args ...string) (string, []string, error) {
+	t.Helper()
+	var asked []string
+	old := newestReleaseFn
+	newestReleaseFn = func(repo string) (string, error) {
+		asked = append(asked, repo)
+		if strings.Contains(repo, "unreachable") {
+			return "", errors.New("host unreachable")
+		}
+		if strings.Contains(repo, "no-calver") {
+			return "v1.2.3", nil
+		}
+		return newRelease, nil
+	}
+	t.Cleanup(func() { newestReleaseFn = old })
 	dir := t.TempDir()
-	yml := "" +
-		"# top comment\n" +
-		"version: 2026.202.0105\n" +
-		"import:\n" +
-		"  - '@github.com/opencharly/charly/build.yml:v2026.141.1600'\n" +
-		"box:\n" +
-		"  selkies-desktop:\n" +
-		"    base: cachyos.cachyos\n" +
-		"    candy:\n" +
-		"      - '@github.com/opencharly/charly/layers/agent-forwarding:v2026.141.1600' # infra\n" +
-		"      - '@github.com/opencharly/charly/layers/selkies-desktop:v2026.144.0531'\n" +
-		"      - '@github.com/opencharly/charly/layers/dbus:v2026.141.1600'\n" +
-		"      - '@github.com/opencharly/other/layers/x:v1.0.0'\n"
-	path := filepath.Join(dir, "charly.yml")
-	if err := os.WriteFile(path, []byte(yml), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	cwd, _ := os.Getwd()
-	if err := os.Chdir(dir); err != nil {
-		t.Fatal(err)
-	}
-	defer os.Chdir(cwd) //nolint:errcheck
-
-	if err := dispatchReconcile(nil); err != nil {
-		t.Fatalf("reconcile: %v", err)
-	}
-	got, _ := os.ReadFile(path)
-	s := string(got)
-
-	// Every charly-repo pin aligns to the newest referenced (v2026.144.0531).
-	if strings.Contains(s, "v2026.141.1600") {
-		t.Errorf("charly pins not aligned to newest; still has v2026.141.1600:\n%s", s)
-	}
-	for _, want := range []string{
-		"build.yml:v2026.144.0531",
-		"agent-forwarding:v2026.144.0531",
-		"dbus:v2026.144.0531",
-		"selkies-desktop:v2026.144.0531",
-	} {
-		if !strings.Contains(s, want) {
-			t.Errorf("missing aligned pin %q in:\n%s", want, s)
+	for name, doc := range docs {
+		p := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(doc), 0o644); err != nil {
+			t.Fatal(err)
 		}
 	}
-	// A DIFFERENT repo with a single version is left untouched.
-	if !strings.Contains(s, "other/layers/x:v1.0.0") {
-		t.Errorf("single-version other-repo pin should be untouched:\n%s", s)
-	}
-	// Comments preserved (node-API edit).
-	if !strings.Contains(s, "# top comment") || !strings.Contains(s, "# infra") {
-		t.Errorf("comments not preserved:\n%s", s)
-	}
+	t.Chdir(dir)
+	err := dispatchReconcile(args)
+	return dir, asked, err
+}
 
-	// Idempotent: a second run rewrites nothing.
-	if err := dispatchReconcile(nil); err != nil {
-		t.Fatalf("reconcile (2nd): %v", err)
+func read(t *testing.T, dir, name string) string {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join(dir, name))
+	if err != nil {
+		t.Fatal(err)
 	}
-	got2, _ := os.ReadFile(path)
-	if string(got2) != s {
-		t.Errorf("reconcile not idempotent:\nfirst:\n%s\nsecond:\n%s", s, string(got2))
+	return string(raw)
+}
+
+// TestReconcileMovesCalVerTagsOnly — every CalVer tag of a repository reference moves, on any host, in
+// `plugin:`, `import:` and `require:`; a rev, a branch, `latest`, another tag and an image reference
+// stand (D-REF-5), and no other byte of the file changes.
+func TestReconcileMovesCalVerTagsOnly(t *testing.T) {
+	doc := `# the project
+plugin:
+    vm: '@github.com/opencharly/plugin-vm:` + oldRelease + `'   # kept
+    pod: "@github.com/opencharly/plugin-pod:main"
+    os: '@github.com/opencharly/plugin-os:latest'
+    check: '@github.com/opencharly/plugin-check:` + someRev + `'
+    task: '@github.com/opencharly/plugin-task:feat/x'
+    lab: '@github.com/opencharly/plugin-lab:v1.2.3'
+import:
+    arch: '@github.com/opencharly/arch:` + oldRelease + `'
+    lab: '@gitlab.com/example/lab:` + oldRelease + `'
+    here: {path: ../here}
+my-box:
+    description: |-
+        Words that name @github.com/opencharly/arch:` + oldRelease + ` in prose.
+    from: 'ghcr.io/opencharly/arch:` + oldRelease + `'
+    require:
+        - '@github.com/opencharly/devtool/candy/devtool:` + oldRelease + `'
+`
+	dir, asked, err := reconcileProject(t, map[string]string{"charly.yml": doc})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := doc
+	for _, ref := range []string{"@github.com/opencharly/plugin-vm:", "'@github.com/opencharly/arch:", "@gitlab.com/example/lab:", "@github.com/opencharly/devtool/candy/devtool:"} {
+		want = strings.Replace(want, ref+oldRelease, ref+newRelease, 1)
+	}
+	if got := read(t, dir, "charly.yml"); got != want {
+		t.Fatalf("reconciled:\n%s\nwant:\n%s", got, want)
+	}
+	if len(asked) != 4 {
+		t.Errorf("asked %v, want each of the four repositories once", asked)
 	}
 }
 
-// TestImageReconcile_VendoredCandyRequires proves reconciliation is FULLY
-// automatic: a locally-vendored candy under candy/<n>/candy.yml that pins an
-// @github sibling dep in its require: list is aligned too — not just the
-// top-level files. Without the candy/ walk in reconcileCandidateFiles this ref
-// is never scanned, so it stays at the old version and the resolver keeps
-// warning. (Regression guard for the cachyos keepassxc-keyring case.)
-func TestImageReconcile_VendoredCandyRequires(t *testing.T) {
-	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "charly.yml"), []byte(
-		"version: 2026.202.0105\n"+
-			"box:\n  foo:\n    base: cachyos.cachyos\n    candy:\n"+
-			"      - '@github.com/opencharly/charly/candy/gnupg:v2026.144.0531'\n"), 0o644); err != nil {
+// TestReconcileIsDoneWhenEveryTagIsTheNewest — a second run writes nothing.
+func TestReconcileIsDoneWhenEveryTagIsTheNewest(t *testing.T) {
+	doc := "plugin:\n    vm: '@github.com/opencharly/plugin-vm:" + newRelease + "'\n"
+	dir, _, err := reconcileProject(t, map[string]string{"charly.yml": doc})
+	if err != nil {
 		t.Fatal(err)
 	}
-	candyDir := filepath.Join(dir, "candy", "keepassxc-keyring")
-	if err := os.MkdirAll(candyDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(candyDir, "candy.yml"), []byte(
-		"candy:\n  name: keepassxc-keyring\n  version: 2026.202.0105\n  require:\n"+
-			"    - '@github.com/opencharly/charly/candy/gnupg:v2026.141.1600' # vendored sibling\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	cwd, _ := os.Getwd()
-	if err := os.Chdir(dir); err != nil {
-		t.Fatal(err)
-	}
-	defer os.Chdir(cwd) //nolint:errcheck
-	if err := dispatchReconcile(nil); err != nil {
-		t.Fatalf("reconcile: %v", err)
-	}
-	got, _ := os.ReadFile(filepath.Join(candyDir, "candy.yml"))
-	if strings.Contains(string(got), "v2026.141.1600") {
-		t.Errorf("vendored candy require not reconciled (still v2026.141.1600):\n%s", got)
-	}
-	if !strings.Contains(string(got), "gnupg:v2026.144.0531") {
-		t.Errorf("vendored candy require not aligned to newest referenced:\n%s", got)
-	}
-	if !strings.Contains(string(got), "# vendored sibling") {
-		t.Errorf("vendored candy comment not preserved:\n%s", got)
+	if got := read(t, dir, "charly.yml"); got != doc {
+		t.Fatalf("a current document was written:\n%s", got)
 	}
 }
 
-// TestImageReconcile_SkipsSubmodules proves reconcile does NOT recurse into git
-// submodule directories — after the box inversion main/box/ is the submodule
-// mount parent, and each charly-project repo reconciles ITSELF.
-func TestImageReconcile_SkipsSubmodules(t *testing.T) {
-	dir := t.TempDir()
-	// Root references gnupg at the newer pin (the reconcile target).
-	if err := os.WriteFile(filepath.Join(dir, "charly.yml"), []byte(
-		"version: 2026.202.0105\n"+
-			"box:\n  foo:\n    base: fedora\n    candy:\n"+
-			"      - '@github.com/opencharly/charly/candy/gnupg:v2026.144.0531'\n"), 0o644); err != nil {
+// TestReconcileDryRunWritesNothing — the diff is printed and no file changes.
+func TestReconcileDryRunWritesNothing(t *testing.T) {
+	doc := "plugin:\n    vm: '@github.com/opencharly/plugin-vm:" + oldRelease + "'\n"
+	dir, _, err := reconcileProject(t, map[string]string{"charly.yml": doc}, "--dry-run")
+	if err != nil {
 		t.Fatal(err)
 	}
-	// A submodule under box/ (gitlink `.git` file) whose box pins the OLDER gnupg.
-	sub := filepath.Join(dir, "box", "cachyos")
-	subBox := filepath.Join(sub, "box", "selkies")
-	if err := os.MkdirAll(subBox, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(sub, ".git"), []byte("gitdir: ../.git/modules/box/cachyos\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	subYML := "box:\n    name: selkies\n    candy:\n" +
-		"        - '@github.com/opencharly/charly/candy/gnupg:v2026.141.1600'\n"
-	if err := os.WriteFile(filepath.Join(subBox, "charly.yml"), []byte(subYML), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	cwd, _ := os.Getwd()
-	if err := os.Chdir(dir); err != nil {
-		t.Fatal(err)
-	}
-	defer os.Chdir(cwd) //nolint:errcheck
-	if err := dispatchReconcile(nil); err != nil {
-		t.Fatalf("reconcile: %v", err)
-	}
-	// The submodule's pin must be UNTOUCHED (left for the submodule's own reconcile).
-	got, _ := os.ReadFile(filepath.Join(subBox, "charly.yml"))
-	if !strings.Contains(string(got), "gnupg:v2026.141.1600") {
-		t.Errorf("reconcile recursed into a submodule (rewrote its pin):\n%s", got)
+	if got := read(t, dir, "charly.yml"); got != doc {
+		t.Fatalf("--dry-run wrote:\n%s", got)
 	}
 }
 
-// TestImageReconcile_NoPins: a project with no @github pins is a clean no-op.
-func TestImageReconcile_NoPins(t *testing.T) {
-	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "charly.yml"),
-		[]byte("version: 2026.202.0105\nimage:\n  foo:\n    base: fedora\n    candy: [agent-forwarding]\n"), 0o644); err != nil {
-		t.Fatal(err)
+// TestReconcileWritesEveryFileOrNone — a host that cannot be asked fails the command naming the
+// repository and the file, before any document is written.
+func TestReconcileWritesEveryFileOrNone(t *testing.T) {
+	first := "plugin:\n    vm: '@github.com/opencharly/plugin-vm:" + oldRelease + "'\n"
+	dir, _, err := reconcileProject(t, map[string]string{
+		"charly.yml":          first,
+		"candy/x/charly.yml":  "x:\n    require: ['@github.com/opencharly/unreachable:" + oldRelease + "']\n",
+		"box/other/notes.txt": "@github.com/opencharly/plugin-vm:" + oldRelease,
+	})
+	if err == nil || !strings.Contains(err.Error(), "github.com/opencharly/unreachable") || !strings.Contains(err.Error(), "candy/x/charly.yml") {
+		t.Fatalf("err = %v", err)
 	}
-	cwd, _ := os.Getwd()
-	if err := os.Chdir(dir); err != nil {
-		t.Fatal(err)
+	if got := read(t, dir, "charly.yml"); got != first {
+		t.Fatalf("a document was written although the command failed:\n%s", got)
 	}
-	defer os.Chdir(cwd) //nolint:errcheck
-	if err := dispatchReconcile(nil); err != nil {
-		t.Fatalf("reconcile no-pins: %v", err)
+}
+
+// TestReconcileRefusesARepositoryWithoutARelease — a repository whose newest tag is not CalVer has no
+// release to move to (D-REF-11).
+func TestReconcileRefusesARepositoryWithoutARelease(t *testing.T) {
+	doc := "import:\n    a: '@github.com/example/no-calver:" + oldRelease + "'\n"
+	dir, _, err := reconcileProject(t, map[string]string{"charly.yml": doc})
+	if err == nil || !strings.Contains(err.Error(), "not a CalVer release") {
+		t.Fatalf("err = %v", err)
+	}
+	if got := read(t, dir, "charly.yml"); got != doc {
+		t.Fatalf("the document was written:\n%s", got)
+	}
+}
+
+// TestReconcileNeedsAProject — a directory without a document is an error.
+func TestReconcileNeedsAProject(t *testing.T) {
+	if _, _, err := reconcileProject(t, nil); err == nil {
+		t.Fatal("reconcile outside a project succeeded")
 	}
 }

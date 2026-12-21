@@ -16,20 +16,20 @@ import (
 
 func closureReport() spec.ClosureOutput {
 	return spec.ClosureOutput{Plugin: []spec.ClosurePlugin{
-		{Word: "secrets", Repo: "github.com/opencharly/plugin-secrets", Release: "v2026.342.1731", Via: [][]spec.Name{{}}, Provide: []spec.Key{"subcommand:secrets"}, Used: true, Run: "binary"},
+		{Word: "secrets", Repo: "github.com/opencharly/plugin-secrets", Rev: "3f1c0a9d2b4e6f8091a2b3c4d5e6f708192a3b4c", Tag: []spec.RepositoryTag{"main", "v2026.342.1731"}, Via: [][]spec.Name{{}}, Provide: []spec.Key{"subcommand:secrets"}, Used: true, Run: "binary"},
 		{Word: "oci", Repo: "github.com/opencharly/plugin-oci", Override: "/work/plugin-oci", Via: [][]spec.Name{{"secrets"}}, Provide: []spec.Key{"api:oci"}, Used: true, Run: "in_process"},
 	}}
 }
 
 // TestPrintClosureTree proves the report names every plugin with its source, run mode and use,
-// its provided keys and each declaring path, and that an override replaces the release.
+// its provided keys and each declaring path, and that an override replaces the rev.
 func TestPrintClosureTree(t *testing.T) {
 	var out bytes.Buffer
 	if err := printClosure(&out, closureReport()); err != nil {
 		t.Fatalf("printClosure: %v", err)
 	}
 	want := []string{
-		"secrets  github.com/opencharly/plugin-secrets@v2026.342.1731  run=binary  used=true",
+		"secrets  github.com/opencharly/plugin-secrets@3f1c0a9d2b4e6f8091a2b3c4d5e6f708192a3b4c (main, v2026.342.1731)  run=binary  used=true",
 		"  provides: subcommand:secrets",
 		"  via: the project\n",
 		"oci  github.com/opencharly/plugin-oci (override /work/plugin-oci)  run=in_process  used=true",

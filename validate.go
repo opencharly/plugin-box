@@ -16,7 +16,7 @@ type validateGrammar struct {
 }
 
 // dispatchValidate runs `charly box validate`: it asks core for the plugin closure of the project
-// the call serves through the host `closure` method (DESIGN §4.6, D-PLUG-6) and prints it. Core
+// the call serves through the host `closure` method (D-PLUG-6) and prints it. Core
 // computes the closure; the command only formats it.
 func dispatchValidate(hc *hostClient, args []string) error {
 	var g validateGrammar
@@ -38,7 +38,7 @@ func dispatchValidate(hc *hostClient, args []string) error {
 }
 
 // printClosure writes the plugin closure as a tree, one block per plugin: its word, repository and
-// release (or the working-tree override), how it runs, whether the project uses it, the registry
+// rev with its tags (or the working-tree override), how it runs, whether the project uses it, the registry
 // keys it provides and every declaring path. A plugin the project's own `plugin:` declares whose
 // words are never used is an error (D-PLUG-6, D-LAW-2); the report is printed in full first, so
 // the error lists what to delete.
@@ -72,16 +72,21 @@ func printClosure(w io.Writer, report spec.ClosureOutput) error {
 	return nil
 }
 
-// pluginSource renders where a plugin comes from: the repository at its release, or the working
-// tree a repository override names (D-REF-9).
+// pluginSource renders where a plugin comes from: the repository at its rev, with the tags its
+// declarations write, or the working tree a repository override names (D-REF-9, D-PLUG-6).
 func pluginSource(p spec.ClosurePlugin) string {
 	if p.Override != "" {
 		return fmt.Sprintf("%s (override %s)", p.Repo, p.Override)
 	}
-	if p.Release != "" {
-		return fmt.Sprintf("%s@%s", p.Repo, p.Release)
+	src := fmt.Sprintf("%s@%s", p.Repo, p.Rev)
+	if len(p.Tag) == 0 {
+		return src
 	}
-	return string(p.Repo)
+	tags := make([]string, len(p.Tag))
+	for i, t := range p.Tag {
+		tags[i] = string(t)
+	}
+	return fmt.Sprintf("%s (%s)", src, strings.Join(tags, ", "))
 }
 
 // declaringPath renders one declaring path; the empty path is the project's own `plugin:` list.

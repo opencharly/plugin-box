@@ -9,7 +9,7 @@ Canonical files:
 - `charly.yml` — the `plugin-box:` plugin candy (`module:`, `provide:`, `step:`) and the skill
   nodes.
 - The Go source: `plugin.go`, `runrow.go`, `box.go`, `box_load.go`,
-  `validate.go`, `reconcile.go`, `reconcile_plugins.go`, `cmd/serve/main.go`.
+  `validate.go`, `reconcile.go`, `cmd/serve/main.go`.
 - `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
 - `.agents/skills/<name>/SKILL.md` — the skills for the served commands that carry one (`new`,
   `load`, `reconcile`), authored HERE beside the handlers they document.

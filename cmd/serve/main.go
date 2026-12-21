@@ -1,9 +1,6 @@
-// Command serve is the OUT-OF-PROCESS entrypoint for the box command plugin: dual-mode sdk.Main
-// (serve OR CLI). charly fork/execs this binary in CLI mode for the nested box commands when the
-// plugin is NOT compiled-in (→ CliMain, which errors: the generate/validate/pkg handlers need the
-// host reverse channel, unavailable out-of-process). The serve half backs the out-of-process
-// provider placement. The SAME NewProvider()/NewMeta() compile INTO charly in-process when listed
-// in compiled_plugins — placement is invisible.
+// Command serve is the plugin as a process of its own: it serves the plugin's rows of the Charly
+// service on the descriptor core inherits to it (D-PROTO-2), and runs one box command when it is
+// started by hand.
 package main
 
 import (
