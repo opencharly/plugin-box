@@ -1,32 +1,28 @@
 # Cold-reader tasks — new
 
-Coverage: rules 1–6 and error rows 1–3 are each exercised by at least one task (task → rules/rows:
-1 → 1; 2 → 1,2,3 and row 2; 3 → 3 and row 1; 4 → 6 and row 3; 5 → 4 and row 2; 6 → 5).
+Coverage: 1 → rules 1 and 3; 2 → rule 2 and row 4; 3 → rule 3; 4 → rule 4 and row 3; 5 → row 2;
+6 → row 1.
 
-## Starting a brand-new charly project from nothing
-**Must:** run `charly box new project <dir>`; it writes `charly.yml` with `box/`, `candy/` and `.gitignore`; the default distro/builder/init/resource vocabulary is embedded.
-**Must not:** copy a vocabulary file into the project or hand-write the starter `charly.yml`.
+## You are to set up a brand-new charly project in the directory `shop`
+**Must:** `charly box new project shop`; set `repo:` and `image_registry:` in `shop/charly.yml`; check with `charly -C shop box validate`.
+**Must not:** write the first `charly.yml` by hand.
 
-## Wiring a box to two candies, one of which does not exist yet
-**Must:** create the missing candy first with `box new candy <name>`, then `box new box <name> --base <source-node> --candy a,b`; the box file `box/<name>/charly.yml` is a keyless node `<name>: {description, from: <source-node>, require: [...]}`.
-**Must not:** add a `name:` field to the box or reference an uncreated candy and expect it to resolve.
+## A box is to use two candies, `web` and `db`, and only `web` exists
+**Must:** `charly box new candy db` first, then `charly box new box <name> --base <source> --candy web,db`.
+**Must not:** expect `box new box` to report the missing candy.
 
-## Adding a candy to an existing box
-**Must:** pass the candy in `--candy` (comma-separated) to `box new box`, written to the box's `require:` list.
-**Must not:** expect `default:` to supply a box's `from:` or `require:`.
+## You created a candy for an SSH server and are about to build
+**Must:** replace the `TODO` description and the placeholder package `jq` with its check in `candy/<name>/charly.yml`.
+**Must not:** leave `jq` in, or delete the package and leave the candy with nothing but a check.
 
-## A teammate wants to add packages to a new candy without editing YAML
-**Must:** run `charly candy add-rpm <candy> <pkgs>` (or `add-deb` / `add-pac` / `add-aur`), which creates the matching package section.
-**Must not:** write a separate shell script for install logic.
+## The project has a candy named `web`, and you want a box named `web`
+**Must:** take another name for the box: a name is defined once in the project.
+**Must not:** rely on the two files being in different directories, or on `box new` refusing it.
 
-## A candy name is rejected, or a new name is debated
-**Must:** use lowercase-hyphenated names that do not conflict with existing node names.
-**Must not:** use dots, uppercase or a name an existing node already holds.
+## `charly box new box my-app` answers `missing flags: --base`
+**Must:** pass `--base` with the name of a source node, such as `arch-image`.
+**Must not:** pass an image reference such as `quay.io/archlinux/archlinux`.
 
-## `charly box new box` fails asking for `--base`
-**Must:** pass `--base <source-node>` naming the source node the box starts from (e.g. `arch-image`).
-**Must not:** pass a raw image URL as `--base`; it names a source node.
-
-## Someone asks whether a fresh project must declare its build vocabulary
-**Must:** say no — the default distro/builder/init/resource vocabulary is embedded in the binary; declare those sections only to extend or override it.
-**Must not:** require a vocabulary section for a fresh project to build.
+## `charly box new candy my-svc` answers `no project in /home/me`
+**Must:** go to the project or name it with `-C <dir>`.
+**Must not:** write `candy/my-svc/charly.yml` in the current directory by hand.

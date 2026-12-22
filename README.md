@@ -1,52 +1,35 @@
 # plugin-box
 
-The `charly box` command plugin for OpenCharly — the one word `box` and its subcommands.
-
-`charly box` is served by this plugin as the `subcommand:box` capability on the released
-method-table `pb.CharlyServer` (D-PLUG-1); the plugin answers `describe` and the one
-streaming `run` row, and runs in the same way compiled into charly or served out-of-process. The
-first `config.args` element names the subcommand.
+The `box` command: writes the files of a new project, candy or box, and checks a project and the
+plugins it uses.
 
 ## What it provides
 
-| Subcommand | Surface |
-|---|---|
-| `new` | `charly box new candy\|project\|box` — the scaffold engine |
-| `load` | `charly box load <target> <image>` — stream an image into a running pod's nested store |
-| `reconcile` | `charly box reconcile` — move the CalVer tag of every repository reference to its newest release |
-| `validate` | `charly box validate` — the D-PLUG-6 plugin-closure report |
-| `build`, `pull`, `push`, `inspect`, `list`, `merge`, `set`, `add-candy`, `rm-candy`, `write`, `cat` | the remaining DESIGN §22 subcommands; each refuses with an error saying the subcommand is not ported and naming its tracker; an unknown word is refused as unknown |
+- `charly box new project|candy|box` — writes the files of a new project, candy or box.
+- `charly box validate` — checks the project and prints every plugin it uses: from which repository,
+  at which version, and who asked for it. A declared plugin that nothing uses is an error,
+  unless it serves a command.
 
-`box validate` asks core for the plugin closure of the project through the host `closure` method
-(D-PLUG-6) and prints it: one block per plugin with its repository, its rev and tags (or its
-repository override), how it runs, whether the project uses it, the registry keys it provides and
-every declaring path. A plugin the project's own `plugin:` list declares and nothing uses is an
-error. The command computes nothing: with no host service attached it fails naming the method.
+Each prints its result as JSON with `--format json`.
 
-## How to use it
-
-A project uses `charly box` with no candy of its own: the host serves the commands from this
-plugin:
+## Use it
 
 ```bash
-charly box new box my-app --base arch-image --candy my-svc
-charly box load my-target my-app
-charly box reconcile
+charly box new project shop
+charly -C shop box new candy my-candy
+charly -C shop box new box my-box --base arch-image --candy my-candy
 ```
 
-## Layout
+The new files carry placeholders: the repository and the registry in `shop/charly.yml`, the `TODO`
+descriptions, and the package `jq` in the candy. Replace them, then check the project with
+`charly -C shop box validate`.
 
-- `charly.yml` — the plugin candy at the repository root (DESIGN §4.1): `module:`, `provide:`
-  and the `step:` check, with the skill nodes.
-- `plugin.go`, `runrow.go`, `box.go`, `box_load.go`, `validate.go`, `reconcile.go`,
-  `cmd/serve/main.go` — the Go module `github.com/opencharly/plugin-box`.
-- `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
+Full reference: https://opencharly.ai/reference/plugin/github-com-opencharly-plugin-box/plugin-box/
 
-## Related
+## OpenCharly
 
-- Owning skill: `/charly-image:image` — the `charly box` command family, box definitions, and the
-  box dependency graph.
-- `/charly-build:new` · `/charly-build:load` · `/charly-build:reconcile` — the command skills
-  served by this plugin.
-- `/charly-internals:plugin` — the plugin/provider model.
-- [`opencharly/charly`](https://github.com/opencharly/charly) — the charly CLI.
+**The hive coding tool for you and your agents.**
+
+- Documentation: https://opencharly.ai
+- Development happens in the [opencharly/opencharly](https://github.com/opencharly/opencharly) umbrella: its README is the development setup, its `AGENTS.md` is the rulebook.
+- Issues: file them in this repository, through the org issue form.

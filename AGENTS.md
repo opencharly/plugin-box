@@ -1,54 +1,60 @@
-# AGENTS.md — plugin-box
+# plugin-box — agent rules
 
-Standalone plugin repo for the build-mode `charly box` command (`subcommand:box`). The
-plugin is the Go module `github.com/opencharly/plugin-box` at the repository root, and the root
-`charly.yml` is its plugin candy: `module:`, `provide:` and the `step:` check (DESIGN §4.1).
+> The org rulebook is the umbrella [`AGENTS.md`](https://github.com/opencharly/opencharly/blob/main/AGENTS.md)
+> (opencharly/opencharly). It governs this repo. This file adds the rules only this repo has; read
+> the org rulebook first. The D-numbers are rows of the umbrella's
+> [`DESIGN.md`](https://github.com/opencharly/opencharly/blob/main/DESIGN.md).
 
-Canonical files:
+## C0 for this repo
 
-- `charly.yml` — the `plugin-box:` plugin candy (`module:`, `provide:`, `step:`) and the skill
-  nodes.
-- The Go source: `plugin.go`, `runrow.go`, `box.go`, `box_load.go`,
-  `validate.go`, `reconcile.go`, `cmd/serve/main.go`.
-- `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
-- `.agents/skills/<name>/SKILL.md` — the skills for the served commands that carry one (`new`,
-  `load`, `reconcile`), authored HERE beside the handlers they document.
-- `README.md` — user overview only; never agent guidance.
+- `/charly-internals:plugin` — before any change to the command or its manifest.
+- `/charly-internals:go` — before any change to Go code or to `schema/box.cue`.
+- `/charly-image:image` — before a subcommand is added or changed.
 
-## Load these skills first (R0)
+## A subcommand uses the call, never the process
 
-- `/charly-image:image` — the `charly box` command family, box definitions in `charly.yml`, and
-  the box dependency graph. Load before changing a command.
-- `/charly-internals:plugin` — the plugin authoring reference: the plugin candy
-  (`module:`, `provide:`), the method-table server. Load before touching the provider.
-- `/charly-internals:git-workflow` — before any git/PR action.
+*Enforces: C3 (D-PROTO-10, D-PROTO-16).* **When:** you write or change a subcommand. **Do:** print to the
+call's `Stdout` and `Stderr`, take the project's root from the call's `project()` in `box.go`, and resolve a
+path the user typed against the call's `Directory`. Built into charly, the plugin shares its output with
+every other call of the process; fetched, it runs in a process whose working directory is not the user's.
+**Done when:** its test in `server_test.go` starts the plugin as core does and passes. *Detail:*
+`/charly-internals:plugin`.
 
-## Build / validate / test
+## `validate` computes nothing
 
-- `go build ./...` at the repo root — compile the plugin module.
-- `go test ./...` at the repo root — the plugin's Go tests.
-- `charly box validate` at the repo root — the plugin-closure report core answers through the host
-  `closure` method (D-PLUG-6); a failing exit means a project-declared plugin nothing uses.
-- The merge gate is the **org-wide** `charly/pr-validator` (required check `validate / validate`,
-  defined in `opencharly/.github`); this repo adds no pull-request CI of its own (its `step:` check is the candy's acceptance test, not a merge gate).
+*Enforces: C4 (D-PLUG-6).* **When:** you want `charly box validate` to find one more mistake. **Do:** put
+the check where DESIGN places the rule: in core, or in the plugin that serves the kind or verb concerned.
+This command prints the closure core computes, and fails when core marks a plugin the project declares as
+unused and it serves no command. **Done when:** `validate.go` reads nothing but the reply of core's
+`closure` method. *Detail:* `/charly-internals:design`.
 
-## Modify this repo
+## A subcommand is a field of `grammar`
 
-- The plugin serves ONE word, `box` (D-PLUG-1); a new box subcommand is a case of `dispatchBoxCommand` in `box.go`
-  and part of the `box` grammar of DESIGN §22, never a second capability.
-- The plugin serves `describe` through `sdk.Meta` and the streaming `run` row; the first `config.args`
-  element selects the subcommand.
-- The plugin reaches core only through the host service (`hostClient`); it has no provider-API
-  entry points such as `InvokeProvider`/`HostBuild` and no core reentry.
-- `box validate` formats the D-PLUG-6 plugin-closure report core computes; it holds no closure logic
-  of its own and reaches it only through `Executor.Closure`.
+*Enforces: C4 (D-PLUG-1, D-CLI-4).* **When:** you add a subcommand. **Do:** add its field to `grammar` in
+`box.go`, embed `output` in its type so that `--format json` works, and write its skill below
+`.agents/skills/`; the plugin keeps its one key, `subcommand:box`. Help, and the error for a word that is
+not served, come from `grammar`. **Done when:** `TestDescribeNamesTheOneCommand` passes unchanged and
+`TestEachSubcommandPrintsJSON` has a case for it. *Detail:* `/charly-internals:plugin`.
 
-## Landing
+## A subcommand asks core
 
-- PR-only. Every change lands through a pull request; the org-required
-  `charly/pr-validator` validates the diff and body and arms native auto-merge on PASS. Direct
-  pushes to `main` are blocked.
-- History is `git log`: one squash commit per PR, whose message is the PR title and body, at its
-  CalVer tag.
-- The authoritative rulebook is the umbrella `AGENTS.md` in `opencharly/opencharly` and
-  `charly/AGENTS.md` in the charly repo. Do not restate its rules here.
+*Enforces: C4, C5 (D-CORE-4, D-CORE-5, D-PROTO-13).* **When:** a subcommand needs something about the
+project, a repository or an image. **Do:** ask core through a host method; when there is none, DESIGN gets
+it first (C3), and the subcommand is written after that. Started as a process of its own, the plugin has no
+`PATH` and no credentials of the user, so a program it starts by name works built in and fails fetched.
+**Done when:** no Go file outside the tests imports `os/exec`. *Detail:* `/charly-internals:design`.
+
+## The gate
+
+Before a push, run the commands of every class the change has: the Go ones in `candy/plugin-box/`, which
+is the Go module, and `charly box validate` in this repository's root.
+
+| Change class | Command |
+|---|---|
+| Go code or the schema | `go vet ./...`, `golangci-lint run ./...`, `go test -race ./...` |
+| A `charly.yml` | `charly box validate` |
+
+## Where things are documented
+
+- `README.md` — what the command does.
+- `.agents/skills/` — how each subcommand is used: `new` and `validate`.

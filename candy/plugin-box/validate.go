@@ -1,53 +1,40 @@
 package box
 
 import (
-	"errors"
 	"fmt"
 	"io"
-	"os"
+	"slices"
 	"strings"
 
 	"github.com/opencharly/spec/spec"
 )
 
-// validateGrammar is the `charly box validate [--include-disabled]` CLI surface.
-type validateGrammar struct {
-	IncludeDisabled bool `name:"include-disabled" help:"Include boxes with enabled: false in validation (does not modify charly.yml)"`
-}
+// validateGrammar is `charly box validate`: core computes the plugin closure of the call's project
+// and serves it through the host `closure` method; the command only formats it (D-PLUG-6).
+type validateGrammar struct{ output }
 
-// dispatchValidate runs `charly box validate`: it asks core for the plugin closure of the project
-// the call serves through the host `closure` method (D-PLUG-6) and prints it. Core
-// computes the closure; the command only formats it.
-func dispatchValidate(hc *hostClient, args []string) error {
-	var g validateGrammar
-	if done, err := parseLeaf("validate", &g, args); err != nil || done {
-		return err
+func (g *validateGrammar) Run(c *call) error {
+	if c.exec == nil {
+		return fmt.Errorf("box validate: core, which computes the plugin closure, cannot be reached: %w", c.hostErr)
 	}
-	if hc == nil || hc.exec == nil {
-		const refusal = "box validate: no host service is attached; the plugin closure is answered by core's closure method"
-		if hc != nil && hc.hostErr != nil {
-			return fmt.Errorf("%s: %w", refusal, hc.hostErr)
-		}
-		return errors.New(refusal)
-	}
-	report, err := hc.exec.Closure(hc.ctx)
+	report, err := c.exec.Closure(c.ctx)
 	if err != nil {
 		return fmt.Errorf("box validate: %w", err)
 	}
-	return printClosure(os.Stdout, report)
+	if err := g.print(c, report, func() error { return printClosure(c.Stdout, report) }); err != nil {
+		return err
+	}
+	return unused(report)
 }
 
 // printClosure writes the plugin closure as a tree, one block per plugin: its word, repository and
 // rev with its tags (or the working-tree override), how it runs, whether the project uses it, the registry
-// keys it provides and every declaring path. A plugin the project's own `plugin:` declares whose
-// words are never used is an error (D-PLUG-6, D-LAW-2); the report is printed in full first, so
-// the error lists what to delete.
+// keys it provides and every declaring path, or that it is built in when no declaration names it.
 func printClosure(w io.Writer, report spec.ClosureOutput) error {
 	if len(report.Plugin) == 0 {
 		_, err := fmt.Fprintln(w, "plugin closure: no plugins")
 		return err
 	}
-	var unused []string
 	for _, p := range report.Plugin {
 		if _, err := fmt.Fprintf(w, "%s  %s  run=%s  used=%t\n", p.Word, pluginSource(p), p.Run, p.Used); err != nil {
 			return err
@@ -57,19 +44,33 @@ func printClosure(w io.Writer, report spec.ClosureOutput) error {
 				return err
 			}
 		}
+		if len(p.Via) == 0 {
+			if _, err := fmt.Fprintln(w, "  built in: no declaration names it"); err != nil {
+				return err
+			}
+		}
 		for _, path := range p.Via {
 			if _, err := fmt.Fprintf(w, "  via: %s\n", declaringPath(path)); err != nil {
 				return err
 			}
 		}
-		if !p.Used && declaredByProject(p) {
-			unused = append(unused, string(p.Word))
-		}
-	}
-	if len(unused) > 0 {
-		return fmt.Errorf("box validate: plugin %s declared by the project provides words nothing uses; delete the declaration (D-PLUG-6)", strings.Join(unused, ", "))
 	}
 	return nil
+}
+
+// unused is the error for a plugin the project's own `plugin:` declares and nothing uses. A plugin that
+// serves a command is used by typing it (D-PLUG-6).
+func unused(report spec.ClosureOutput) error {
+	var words []string
+	for _, p := range report.Plugin {
+		if !p.Used && declaredByProject(p) && !servesCommand(p) {
+			words = append(words, string(p.Word))
+		}
+	}
+	if len(words) == 0 {
+		return nil
+	}
+	return fmt.Errorf("box validate: nothing uses %s, so delete it from the plugin: of the project", strings.Join(words, ", "))
 }
 
 // pluginSource renders where a plugin comes from: the repository at its rev, with the tags its
@@ -77,6 +78,9 @@ func printClosure(w io.Writer, report spec.ClosureOutput) error {
 func pluginSource(p spec.ClosurePlugin) string {
 	if p.Override != "" {
 		return fmt.Sprintf("%s (override %s)", p.Repo, p.Override)
+	}
+	if p.Rev == "" {
+		return string(p.Repo)
 	}
 	src := fmt.Sprintf("%s@%s", p.Repo, p.Rev)
 	if len(p.Tag) == 0 {
@@ -99,6 +103,11 @@ func declaringPath(path []spec.Name) string {
 		words[i] = string(w)
 	}
 	return "the project > " + strings.Join(words, " > ")
+}
+
+// servesCommand reports whether the plugin serves a command.
+func servesCommand(p spec.ClosurePlugin) bool {
+	return slices.ContainsFunc(p.Provide, func(k spec.Key) bool { return strings.HasPrefix(string(k), "subcommand:") })
 }
 
 // declaredByProject reports whether one declaring path is the project's own `plugin:` list.
