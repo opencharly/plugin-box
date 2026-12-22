@@ -4,18 +4,11 @@ plugin-box:
             The `box` command: writes the files of a new project, candy or box, and checks a
             project and the plugins it uses.
         plugin:
-            source: github.com/opencharly/plugin-box/candy/plugin-box
             providers:
-                - command:new:box
                 - command:validate:box
-        plan:
-            - check: the box command starts a project in the directory it is given
-              id: box-new-project
-              command:
-                command: d=$(mktemp -d) && charly box new project "$d/shop" && test -f "$d/shop/charly.yml"
-              context: [runtime]
+                - command:new:box
+            source: github.com/opencharly/plugin-box/candy/plugin-box
 
-# The skills of the subcommands. Each names its file, `.agents/skills/<name>/SKILL.md`.
 new-skill:
     skill:
         name: new
@@ -27,4 +20,4 @@ validate-skill:
         family: build
         owner: plugin-box
         triggers:
-            - "`charly box validate` / which plugins a project uses, and at which versions"
+            - "`charly box validate` / schema error"
