@@ -10,8 +10,8 @@ import (
 
 func closureReport() spec.ClosureOutput {
 	return spec.ClosureOutput{Plugin: []spec.ClosurePlugin{
-		{Word: "http", Repo: "github.com/opencharly/plugin-http", Rev: "3f1c0a9d2b4e6f8091a2b3c4d5e6f708192a3b4c", Tag: []spec.RepositoryTag{"main", "v2026.342.1731"}, Via: [][]spec.Name{{}}, Provide: []spec.Key{"verb:http"}, Used: true, Run: "binary"},
-		{Word: "oci", Repo: "github.com/opencharly/plugin-oci", Override: "/work/plugin-oci", Via: [][]spec.Name{{"http"}}, Provide: []spec.Key{"api:oci"}, Used: true, Run: "in_process"},
+		{Word: "http", Repo: "github.com/opencharly/plugin-http", Rev: "3f1c0a9d2b4e6f8091a2b3c4d5e6f708192a3b4c", Tag: []spec.RepositoryTag{"main", "v2026.342.1731"}, Via: [][]spec.Name{{"http"}}, Provide: []spec.Key{"verb:http"}, Used: true, Run: "binary"},
+		{Word: "oci", Repo: "github.com/opencharly/plugin-oci", Override: "/work/plugin-oci", Via: [][]spec.Name{{"http", "oci"}}, Provide: []spec.Key{"api:oci"}, Used: true, Run: "in_process"},
 		{Word: "box", Repo: "github.com/opencharly/plugin-box", Via: [][]spec.Name{}, Provide: []spec.Key{"subcommand:box"}, Used: true, Run: "in_process"},
 	}}
 }
@@ -26,9 +26,9 @@ func TestPrintClosureTree(t *testing.T) {
 	want := []string{
 		"http  github.com/opencharly/plugin-http@3f1c0a9d2b4e6f8091a2b3c4d5e6f708192a3b4c (main, v2026.342.1731)  run=binary  used=true",
 		"  provides: verb:http",
-		"  via: the project\n",
+		"  via: the project > http\n",
 		"oci  github.com/opencharly/plugin-oci (override /work/plugin-oci)  run=in_process  used=true",
-		"  via: the project > http",
+		"  via: the project > http > oci\n",
 		"box  github.com/opencharly/plugin-box  run=in_process  used=true\n  provides: subcommand:box\n  built in: no declaration names it\n",
 	}
 	for _, w := range want {

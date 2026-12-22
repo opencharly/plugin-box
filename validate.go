@@ -93,16 +93,13 @@ func pluginSource(p spec.ClosurePlugin) string {
 	return fmt.Sprintf("%s (%s)", src, strings.Join(tags, ", "))
 }
 
-// declaringPath renders one declaring path; the empty path is the project's own `plugin:` list.
+// declaringPath renders one path of declarations; its last word is the plugin itself.
 func declaringPath(path []spec.Name) string {
-	if len(path) == 0 {
-		return "the project"
+	words := []string{"the project"}
+	for _, w := range path {
+		words = append(words, string(w))
 	}
-	words := make([]string, len(path))
-	for i, w := range path {
-		words[i] = string(w)
-	}
-	return "the project > " + strings.Join(words, " > ")
+	return strings.Join(words, " > ")
 }
 
 // servesCommand reports whether the plugin serves a command.
@@ -110,14 +107,10 @@ func servesCommand(p spec.ClosurePlugin) bool {
 	return slices.ContainsFunc(p.Provide, func(k spec.Key) bool { return strings.HasPrefix(string(k), "subcommand:") })
 }
 
-// declaredByProject reports whether one declaring path is the project's own `plugin:` list.
+// declaredByProject reports whether the project's own `plugin:` declares the plugin: a path of that one
+// declaration.
 func declaredByProject(p spec.ClosurePlugin) bool {
-	for _, path := range p.Via {
-		if len(path) == 0 {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(p.Via, func(path []spec.Name) bool { return len(path) == 1 })
 }
 
 func joinKeys(keys []spec.Key) string {

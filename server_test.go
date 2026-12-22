@@ -168,7 +168,7 @@ func TestACommandThatNeedsAProjectSaysWhereItLooked(t *testing.T) {
 
 // Every subcommand prints its result as JSON (D-CLI-4), in the shape its schema has.
 func TestEachSubcommandPrintsJSON(t *testing.T) {
-	closure := `{"plugin":[{"word":"http","repo":"github.com/opencharly/plugin-http","rev":"` + someRev + `","via":[[]],"provide":["verb:http"],"used":false,"run":"binary"}]}`
+	closure := `{"plugin":[{"word":"http","repo":"github.com/opencharly/plugin-http","rev":"` + someRev + `","via":[["http"]],"provide":["verb:http"],"used":false,"run":"binary"}]}`
 	plugin := plugintest.Start(t, "./cmd/serve", core{header: make(chan spec.CallHeader, 1), reply: closure})
 	shop := filepath.Join(t.TempDir(), "shop")
 	for _, tc := range []struct {
@@ -196,10 +196,10 @@ func TestEachSubcommandPrintsJSON(t *testing.T) {
 }
 
 func TestValidatePrintsTheClosureCoreComputes(t *testing.T) {
-	host := core{header: make(chan spec.CallHeader, 1), reply: `{"plugin":[{"word":"http","repo":"github.com/opencharly/plugin-http","rev":"` + someRev + `","via":[[]],"provide":["verb:http"],"used":true,"run":"binary"}]}`}
+	host := core{header: make(chan spec.CallHeader, 1), reply: `{"plugin":[{"word":"http","repo":"github.com/opencharly/plugin-http","rev":"` + someRev + `","via":[["http"]],"provide":["verb:http"],"used":true,"run":"binary"}]}`}
 	dir := t.TempDir()
 	r := typed(t, plugintest.Start(t, "./cmd/serve", host), dir, dir, "validate")
-	if want := "http  github.com/opencharly/plugin-http@" + someRev + "  run=binary  used=true\n  provides: verb:http\n  via: the project\n"; r.exit != 0 || r.stdout != want {
+	if want := "http  github.com/opencharly/plugin-http@" + someRev + "  run=binary  used=true\n  provides: verb:http\n  via: the project > http\n"; r.exit != 0 || r.stdout != want {
 		t.Errorf("got %+v, want stdout %q", r, want)
 	}
 	if h := <-host.header; h.CallID != callID || h.Key != "host:closure" {
