@@ -1,102 +1,76 @@
 ---
 name: new
 description: |-
-  Scaffold new candies, boxes, and whole projects with template files — `charly box new {project, box, candy}`, creating projects/boxes/candies, scaffolding directories.
+  Starting a project, a candy or a box with `charly box new project|candy|box`. Load before creating any of them, instead of writing the first file by hand.
 ---
 
-# new — scaffold a project, a box or a candy
+# new — start a project, a candy or a box
 
 ## When to load
 
-Before you create a project, a box or a candy, or an agent needs to do it over MCP. This skill is
-`/charly-build:new`; the family overview is `/charly-image:image`, and authoring the candy's own
-content is `/charly-image:layer`.
+Before you create a charly project, or add a candy or a box to one.
 
-## Rules that never bend
+## Rules
 
-1. **Three verbs, in decreasing scope.** `charly box new project <dir>` writes `charly.yml`
-   (`discover: [box, candy]` + `default: {image_registry}`), empty `box/` and `candy/` directories
-   and a `.gitignore`; `charly box new box <name>` writes `box/<name>/charly.yml`;
-   `charly box new candy <name>` writes `candy/<name>/charly.yml`.
-2. **A box is a kind-keyed `candy:` node carrying `base:`.** There is no `box:` kind, and the
-   NAME is the node key — a box never carries a `name:` field.
-3. **A box states its own package formats.** `--base` and `--build` are required, because the
-   document `default:` never supplies a box's formats, platform or tag (D-DEF-2); a box built
-   `from:` another box inherits them through the base chain.
-4. **Every verb is comment-preserving.** The YAML edits route through the node API, so
-   human-authored comments and key order survive; an edit made another way can lose both.
-5. **The default build vocabulary is embedded in the binary.** Declare
-   `distro:`/`builder:`/`init:`/`resource:` only to extend or override it; a fresh project needs
-   none.
-6. **Names are lowercase-hyphenated** and must not conflict with existing candy names.
-7. **Packages are added by the candy verbs, not by hand.** `charly candy add-rpm <candy> <pkgs>`
-   (and `add-deb` / `add-pac` / `add-aur`) creates the matching `distro.*.package:` section on
-   demand; all install logic is `task:` steps in `charly.yml`, never a separate shell script.
+1. **Start with the command, then edit the file it wrote.** The file has the form a load accepts, so
+   `charly box validate` finds only what you change and names that do not exist. A file written by hand
+   starts without that.
+2. **Create in the order the names are used:** the project, then its candies and the source a box starts from,
+   then the box. The commands do not check that a candy named in `--candy` or a source named in `--base` exists.
+3. **Replace every placeholder.** A new project names `repo: example/my-project` and
+   `image_registry: ghcr.io/example`; a new candy or box has a `TODO` description, and a new candy
+   installs `jq` and checks it, because a candy without content is an error. No check reports a
+   placeholder you left: it is built and published as if you meant it.
+4. **A name is defined once in the whole project**, across `box/` and `candy/`: lower-case letters, digits
+   and hyphens. A second node of the same name is an error of the next load, not of `box new`.
 
 ## The procedure
 
-1. Create the project:
+1. Create the project. Its directory is relative to where you type the command:
 
    ```sh
-   charly box new project ~/my-project
+   charly box new project shop
    ```
 
-2. Create a candy, then populate its packages:
+   In `shop/charly.yml`, set `repo:` to your repository, `<owner>/<name>`, and `image_registry:` to where
+   your boxes are published.
+2. Add a candy, then write its real description, packages and checks into
+   `shop/candy/my-svc/charly.yml` (`/charly-image:layer`):
 
    ```sh
-   charly -C ~/my-project box new candy my-svc
-   charly -C ~/my-project candy add-rpm my-svc openssh-server openssh-clients
+   charly -C shop box new candy my-svc
    ```
 
-   The stub carries the candy name as its node key, a `version:`, a placeholder `description:` and
-   one starter `check:`. Add `distro:` (packages), `env:`, `port:`, `service:`, `mount:` and
-   `task:` sections as the candy needs them.
-
-3. Create the box that composes it:
+3. Give the project the source its boxes start from, because a new project has none. In `shop/charly.yml`,
+   import a project that has one, or write one yourself (`/charly-image:image`). A source of an import is
+   named `<import>.<source>`.
+4. Add the box. `--base` names that source, here `arch-image` of the import `arch`; `--candy` names the
+   candies, separated by commas:
 
    ```sh
-   charly -C ~/my-project box new box my-app \
-       --base quay.io/fedora/fedora:43 \
-       --build rpm \
-       --candy my-svc
+   charly -C shop box new box my-app --base arch.arch-image --candy my-svc
    ```
 
-   Flags: `--base` (required — a URL or another box's name), `--build` (required — the
-   comma-separated package formats, e.g. `rpm`, `deb`, `pac`), `--candy` (optional,
-   comma-separated).
-
-4. Validate and build:
+5. Check the project (`/charly-build:validate`):
 
    ```sh
-   charly -C ~/my-project box validate
-   charly -C ~/my-project box build my-app
+   charly -C shop box validate
    ```
 
-   `charly box new candy <name>` writes relative to the working directory; override with
-   `-C <dir>`, `--dir <dir>` or `CHARLY_PROJECT_DIR=<dir>`.
-
-Every verb is also an MCP tool (`box.new.project`, `box.new.box`, `box.new.candy`, and the candy
-editing verbs), so an agent driving `charly mcp serve` runs the whole flow over RPC
-(`/charly-build:charly-mcp-cmd`, "Authoring tools").
+A candy and a box go to the root of the project you stand in, from any directory below it; `-C <dir>`
+names another project. Each command prints the file it wrote; with `--format json` it prints
+`{"created": "<path>"}`.
 
 ## When it goes wrong
 
 | Symptom | Cause | The ONE action |
 |---|---|---|
-| `box new box` fails asking for `--base` or `--build` | A box states its own fields; both are required | Pass `--base <ref> --build <fmt>` |
-| A candy named in `--candy` is not resolved | The list composes candies the project scans, and that one does not exist yet | Create it first with `box new candy <name>` |
-| The new candy shows no packages | The stub carries only its name and version | `charly candy add-rpm <candy> <pkgs>` (or `add-deb` / `add-pac` / `add-aur`) |
-| A `charly.yml` edit lost its comments or key order | The edit bypassed the verbs | Make the change through `charly box new` / `charly candy …`, which preserve both |
-| The box builds no package format | `--build` was omitted at creation | Re-run `box new box` with `--build rpm` (or `deb`, `pac`) |
+| `no project in <directory>` | No `charly.yml` with `repo:` there or above it | Go to the project, or name it with `-C <dir>`; if there is none, `charly box new project <dir>` |
+| `missing flags: --base` | A box starts from a source node | Pass the name of one, such as `--base arch.arch-image` — a node's name, not an image reference |
+| `… already exists at <path>` | `box new` found what it would write: `charly.yml` for a project, `candy/<name>/` for a candy, `box/<name>/` for a box. Nothing was written | Edit the `charly.yml` that is there, or take another name |
+| The next load does not find a candy or a source the box names | It does not exist yet, or the name is misspelled | Create it, or correct it in the box's file: `require:` holds the candies, `from:` the source |
 
 ## References
 
-- `/charly-image:image` — the family overview, `charly.yml` composition and project-directory
-  resolution.
-- `/charly-image:layer` — the layer-authoring verb catalog the scaffold bootstraps, and the
-  `charly candy` editing surface.
-- `/charly-build:validate` — the gate the scaffolded output must pass.
-- `/charly-build:build` — build the scaffolded box.
-- `/charly-build:charly-mcp-cmd` — the MCP authoring tools and the MCP-only worked example.
-- Siblings: `/charly-build:generate`, `/charly-build:inspect`, `/charly-build:list`,
-  `/charly-build:merge`, `/charly-build:pull`.
+This skill has no reference files. What a candy can hold: `/charly-image:layer`. How boxes and candies
+make a project: `/charly-image:image`.
