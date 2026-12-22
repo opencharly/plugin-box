@@ -20,12 +20,15 @@ import (
 	"github.com/opencharly/spec/spec"
 )
 
-// core is the host the plugin asks for the closure. It keeps the header of the request.
+// core is the host the plugin asks for the closure, whose request header it keeps, and for the stores.
 type core struct {
 	pb.UnimplementedCharlyServer
+	stores *stores
 	reply  string
 	header chan spec.CallHeader
 }
+
+func (c core) Get(_ context.Context, in *pb.GetInput) (*pb.GetOutput, error) { return c.stores.get(in) }
 
 func (c core) Closure(_ context.Context, in *pb.ClosureInput) (*pb.ClosureOutput, error) {
 	var h spec.CallHeader
@@ -156,7 +159,7 @@ func TestNewWritesIntoTheProjectOfTheCall(t *testing.T) {
 func TestACommandThatNeedsAProjectSaysWhereItLooked(t *testing.T) {
 	plugin := plugintest.Start(t, "./cmd/serve", nil)
 	dir := t.TempDir()
-	for _, args := range [][]string{{"new", "candy", "x"}, {"new", "box", "x", "--base", "y"}} {
+	for _, args := range [][]string{{"new", "candy", "x"}, {"new", "box", "x", "--base", "y"}, {"reconcile"}} {
 		if r := typed(t, plugin, dir, "", args...); r.exit != 1 || !strings.Contains(r.stderr, "no project in "+dir) {
 			t.Errorf("box %q: %+v", args, r)
 		}
@@ -169,7 +172,8 @@ func TestACommandThatNeedsAProjectSaysWhereItLooked(t *testing.T) {
 // Every subcommand prints its result as JSON (D-CLI-4), in the shape its schema has.
 func TestEachSubcommandPrintsJSON(t *testing.T) {
 	closure := `{"plugin":[{"word":"http","repo":"github.com/opencharly/plugin-http","rev":"` + someRev + `","via":[["http"]],"provide":["verb:http"],"used":false,"run":"binary"}]}`
-	plugin := plugintest.Start(t, "./cmd/serve", core{header: make(chan spec.CallHeader, 1), reply: closure})
+	plugin := plugintest.Start(t, "./cmd/serve", core{header: make(chan spec.CallHeader, 1), reply: closure,
+		stores: &stores{document: `[{"file":"charly.yml","node":[],"reference":[]}]`}})
 	shop := filepath.Join(t.TempDir(), "shop")
 	for _, tc := range []struct {
 		args []string
@@ -179,6 +183,7 @@ func TestEachSubcommandPrintsJSON(t *testing.T) {
 		{[]string{"new", "project", shop}, `{"created":"` + shop + `/charly.yml"}`, 0},
 		{[]string{"new", "candy", "my-candy"}, `{"created":"` + shop + `/candy/my-candy/charly.yml"}`, 0},
 		{[]string{"new", "box", "my-box", "--base", "arch-image"}, `{"created":"` + shop + `/box/my-box/charly.yml"}`, 0},
+		{[]string{"reconcile"}, `{"move":[]}`, 0},
 		{[]string{"validate"}, closure, 1},
 	} {
 		r := typed(t, plugin, t.TempDir(), shop, append(tc.args, "--format", "json")...)
@@ -219,10 +224,10 @@ func TestWhatTheCommandRefuses(t *testing.T) {
 	plugin := plugintest.Start(t, "./cmd/serve", nil)
 	dir := t.TempDir()
 	for want, args := range map[string][]string{
-		"serves: new, validate":                                 nil,
+		"serves: new, reconcile, validate":                      nil,
 		"unexpected argument build; this version of plugin-box": {"build", "my-box"},
-		"unknown flag":                                          {"validate", "--include-disabled"},
-		`must be one of "text","json"`:                          {"validate", "--format", "yaml"},
+		"unknown flag":                 {"validate", "--include-disabled"},
+		`must be one of "text","json"`: {"validate", "--format", "yaml"},
 	} {
 		if r := typed(t, plugin, dir, dir, args...); r.exit != 1 || !strings.Contains(r.stderr, want) {
 			t.Errorf("box %q: %+v, want %q", args, r, want)
@@ -236,7 +241,7 @@ func TestWhatTheCommandRefuses(t *testing.T) {
 // Help is output of the call, for each subcommand, and nothing runs.
 func TestHelpGoesToTheCall(t *testing.T) {
 	plugin := plugintest.Start(t, "./cmd/serve", nil)
-	for _, args := range [][]string{{"new"}, {"new", "box"}, {"validate"}} {
+	for _, args := range [][]string{{"new"}, {"new", "box"}, {"reconcile"}, {"validate"}} {
 		if r := typed(t, plugin, t.TempDir(), "", append(args, "--help")...); r.exit != 0 || !strings.Contains(r.stdout, "Usage: box "+args[0]) {
 			t.Errorf("box %q --help: %+v", args, r)
 		}

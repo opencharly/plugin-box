@@ -1,8 +1,8 @@
 # plugin-box
 
-The `box` command: writes the files of a new project, candy or box, and checks a project and the
-plugins it uses. A box is a container image. A candy is a part that boxes are made of: packages, files and
-the checks that prove they work.
+The `box` command: writes the files of a new project, candy or box, checks a project and the plugins
+it uses, and moves its repository references to the newest releases. A box is a container image. A
+candy is a part that boxes are made of: packages, files and the checks that prove they work.
 
 ## What it provides
 
@@ -10,6 +10,9 @@ the checks that prove they work.
 - `charly box validate` — checks the project and prints every plugin it uses: from which repository,
   at which version, and who asked for it. A declared plugin that nothing uses is an error,
   unless it serves a command.
+- `charly box reconcile [<repository>…]` — moves each repository reference at an older CalVer tag, such as
+  `v2026.300.0100`, to the newest release, and prints the diff. `--emit` prints the same diff and changes
+  no file.
 
 Every one of them prints its result as JSON with `--format json`.
 
@@ -52,6 +55,14 @@ The box's name and `--base` are required. `--candy` is optional and takes severa
 The new files carry placeholders: the repository and the registry in `shop/charly.yml`, the `TODO`
 descriptions, and the package `jq` in the candy. Replace them: no check reports one
 you left. Then check the project with `charly -C shop box validate`.
+
+Later, see which repositories have a newer release, then move one of them, or all:
+
+```bash
+charly -C shop box reconcile --emit
+charly -C shop box reconcile opencharly/distro-arch
+charly -C shop box reconcile
+```
 
 Full reference: https://opencharly.ai/reference/plugin/github-com-opencharly-plugin-box/plugin-box/
 
