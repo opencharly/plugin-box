@@ -1,7 +1,8 @@
 # plugin-box
 
 The `box` command: writes the files of a new project, candy or box, and checks a project and the
-plugins it uses.
+plugins it uses. A box is a container image. A candy is a part that boxes are made of: packages, files and
+the checks that prove they work.
 
 ## What it provides
 
@@ -19,13 +20,33 @@ charly box new project shop
 charly -C shop box new candy my-candy
 ```
 
-A box starts from a source: one of the project, or one of a project it imports. A new project has neither,
-so add the import or the source to `shop/charly.yml`. Then name it with `--base`, here `arch-image` of the
-import `arch`:
+A box starts from a source: an image from a registry. A new project has none. Add these four entries to
+`shop/charly.yml`: the source, the operating system in it, and the two programs that can run its services:
+
+```yaml
+arch-image:
+  source: {description: Arch Linux from its own registry., oci: quay.io/archlinux/archlinux, os: arch}
+arch:
+  os:
+    description: Arch Linux.
+    family: arch
+    package_manager: pacman
+    init: {container: supervisord, system: systemd}
+supervisord:
+  init: {description: Runs the services of a container., format: supervisord}
+systemd:
+  init: {description: Runs the services of a machine., format: systemd}
+```
+
+Then name the source with `--base`:
 
 ```bash
-charly -C shop box new box my-box --base arch.arch-image --candy my-candy
+charly -C shop box new box my-box --base arch-image --candy my-candy
 ```
+
+A source of a project that `shop` imports as `arch` is named `arch.arch-image`.
+
+The name and `--base` are required. `--candy` is optional and takes several candies, separated by commas.
 
 The new files carry placeholders: the repository and the registry in `shop/charly.yml`, the `TODO`
 descriptions, and the package `jq` in the candy. Replace them: no check reports one

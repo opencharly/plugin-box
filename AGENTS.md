@@ -24,8 +24,8 @@ every other call of the process; fetched, it runs in a process whose working dir
 
 *Enforces: C4 (D-PLUG-6).* **When:** you want `charly box validate` to find one more mistake. **Do:** put
 the check where DESIGN places the rule: in core, or in the plugin that serves the kind or verb concerned.
-This command prints the closure core computes, and fails when core marks a plugin the project declares as
-unused and it serves no command. **Done when:** `validate.go` reads nothing but the reply of core's
+This command prints the closure core computes. It fails for one reason of its own: the project declares a
+plugin that core marks as unused, and that plugin serves no command. **Done when:** `validate.go` reads nothing but the reply of core's
 `closure` method. *Detail:* `/charly-internals:design`.
 
 ## A subcommand is a field of `grammar`
