@@ -20,16 +20,16 @@ a plugin a project runs.
    ```
    http  github.com/opencharly/plugin-http@3f1c0a9d2b4e6f8091a2b3c4d5e6f708192a3b4c (v2026.342.1731)  run=binary  used=true
      provides: verb:http
-     via: the project
-     via: the project > check
+     via: the project > http
+     via: the project > check > http
    ```
 
    The first line has the plugin's word, its repository at the revision that runs, with the tags the
    documents write, and how it runs: `binary` is a process of its own, `in_process` the copy inside charly.
-   `provides:` lists the words it serves. Each `via:` is one way it came in: `the project` is an entry in the
-   project's own `plugin:`, and `the project > check` an entry in the `plugin:` of the plugin `check`, which the
-   project declares. `built in: no declaration names it` stands there when no entry does; the copy that
-   came with charly runs then.
+   `provides:` lists the words it serves. Each `via:` is one way it came in, and ends in the plugin itself:
+   `the project > http` is the entry `http` in the project's own `plugin:`, and `the project > check > http` the
+   entry `http` in the `plugin:` of the plugin `check`, which the project declares. `built in: no declaration names
+   it` stands there when no entry does; the copy that came with charly runs then.
 3. **`(override <path>)` in place of a revision** means `CHARLY_REPO_OVERRIDE` is set for that
    repository: the files at that path run, not a release.
 4. **A plugin the project declares and nothing uses is an error**, printed after the report. A plugin that
