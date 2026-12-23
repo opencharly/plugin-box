@@ -13,15 +13,15 @@ Before you create a charly project, or add a candy or a box to one.
 ## Rules
 
 1. **Start with the command, then edit the file it wrote.** The file has the form a load accepts, so
-   `charly box validate` finds only what you change and names that do not exist. A file written by hand
-   starts without that.
+   `charly box validate` finds only mistakes you add and names that do not exist. A file written by hand
+   can have the wrong form as well.
 2. **Create in the order the names are used:** the project, then its candies and the source a box starts from,
    then the box. The commands do not check that a candy named in `--candy` or a source named in `--base` exists.
 3. **Replace every placeholder.** A new project names `repo: example/my-project` and
    `image_registry: ghcr.io/example`; a new candy or box has a `TODO` description, and a new candy
    installs `jq` and checks it, because a candy without content is an error. No check reports a
    placeholder you left: it is built and published as if you meant it.
-4. **A name is defined once in the whole project**, across `box/` and `candy/`: lower-case letters, digits
+4. **A name is defined once in the whole project**, its root `charly.yml` included: lower-case letters, digits
    and hyphens. A second node of the same name is an error of the next load, not of `box new`.
 
 ## The procedure

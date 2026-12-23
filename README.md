@@ -11,7 +11,7 @@ the checks that prove they work.
   at which version, and who asked for it. A declared plugin that nothing uses is an error,
   unless it serves a command.
 
-Each prints its result as JSON with `--format json`.
+Every one of them prints its result as JSON with `--format json`.
 
 ## Use it
 
@@ -44,9 +44,10 @@ Then name the source with `--base`:
 charly -C shop box new box my-box --base arch-image --candy my-candy
 ```
 
-A source of a project that `shop` imports as `arch` is named `arch.arch-image`.
+If `shop` imports the source from another project instead, its name starts with the name of that import: with an
+import called `distro`, `--base distro.arch-image`.
 
-The name and `--base` are required. `--candy` is optional and takes several candies, separated by commas.
+The box's name and `--base` are required. `--candy` is optional and takes several candies, separated by commas.
 
 The new files carry placeholders: the repository and the registry in `shop/charly.yml`, the `TODO`
 descriptions, and the package `jq` in the candy. Replace them: no check reports one
