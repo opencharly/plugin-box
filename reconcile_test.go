@@ -49,32 +49,33 @@ const rootDocument = `repo: example/shop
 # the distro our boxes start from
 import:
     arch: '@github.com/opencharly/distro-arch:v2026.300.0100'   # newest we tested
-plugin: ["@github.com/opencharly/plugin-a:v2026.300.0100", '@git.example.org/team/plugin-b:v2026.200.0000']
+    layer-main: '@github.com/opencharly/layer-main:main'
+    layer-latest: '@github.com/opencharly/layer-latest:latest'
+    layer-rev: '@github.com/opencharly/layer-rev:` + someRev + `'
+    layer-new: '@github.com/opencharly/layer-new:v2026.350.0000'
+plugin:
+    plugin-a: '@github.com/opencharly/plugin-a:v2026.300.0100'
+    plugin-b: '@git.example.org/team/plugin-b:v2026.200.0000'
 
 web:
     description: |-
         Replaces '@github.com/opencharly/distro-arch:v2026.300.0100', which had no web server.
-    require:
-        - '@github.com/opencharly/layer-main:main'
-        - '@github.com/opencharly/layer-latest:latest'
-        - '@github.com/opencharly/layer-rev:` + someRev + `'
-        - '@github.com/opencharly/layer-new:v2026.350.0000'
 `
 
-// No newline ends this document, and a character of two bytes stands before its second reference.
-const otherDocument = "db:\n    require: ['é', \"@github.com/opencharly/plugin-a:v2026.300.0100\"]"
+// No newline ends this document, and a character of two bytes stands before its reference.
+const otherDocument = "db:\n    description: é\n    plugin:\n        plugin-a: \"@github.com/opencharly/plugin-a:v2026.300.0100\""
 
 const places = `[
-	{"file":"charly.yml","node":[{"name":"web","line":7,"column":1}],"reference":[
+	{"file":"charly.yml","node":[{"name":"web","line":13,"column":1}],"reference":[
 		{"repo":"opencharly/distro-arch","tag":"v2026.300.0100","line":4,"column":11},
-		{"repo":"opencharly/plugin-a","tag":"v2026.300.0100","line":5,"column":10},
-		{"repo":"git.example.org/team/plugin-b","tag":"v2026.200.0000","line":5,"column":60},
-		{"repo":"opencharly/layer-main","tag":"main","line":11,"column":11},
-		{"repo":"opencharly/layer-latest","tag":"latest","line":12,"column":11},
-		{"repo":"opencharly/layer-rev","rev":"` + someRev + `","line":13,"column":11},
-		{"repo":"opencharly/layer-new","tag":"v2026.350.0000","line":14,"column":11}]},
+		{"repo":"opencharly/layer-main","tag":"main","line":5,"column":17},
+		{"repo":"opencharly/layer-latest","tag":"latest","line":6,"column":19},
+		{"repo":"opencharly/layer-rev","rev":"` + someRev + `","line":7,"column":16},
+		{"repo":"opencharly/layer-new","tag":"v2026.350.0000","line":8,"column":16},
+		{"repo":"opencharly/plugin-a","tag":"v2026.300.0100","line":10,"column":15},
+		{"repo":"git.example.org/team/plugin-b","tag":"v2026.200.0000","line":11,"column":15}]},
 	{"file":"parts/db.yml","node":[],"reference":[
-		{"repo":"opencharly/plugin-a","tag":"v2026.300.0100","line":2,"column":20}]}]`
+		{"repo":"opencharly/plugin-a","tag":"v2026.300.0100","line":4,"column":19}]}]`
 
 func releases() map[spec.Repo]string {
 	return map[spec.Repo]string{"opencharly/distro-arch": "v2026.350.1200", "opencharly/plugin-a": "v2026.351.0000",
@@ -144,8 +145,8 @@ func TestReconcileMovesOnlyTheRepositoriesNamed(t *testing.T) {
 	host := &stores{document: places, release: map[spec.Repo]string{"opencharly/plugin-a": "v2026.351.0000"}}
 	root := shop(t)
 	r := typed(t, plugintest.Start(t, "./cmd/serve", core{stores: host}), root, root, "reconcile", "opencharly/plugin-a", "--format", "json")
-	want := `{"move":[{"file":"charly.yml","line":5,"repo":"opencharly/plugin-a","tag":"v2026.300.0100","release":"v2026.351.0000"},` +
-		`{"file":"parts/db.yml","line":2,"repo":"opencharly/plugin-a","tag":"v2026.300.0100","release":"v2026.351.0000"}]}` + "\n"
+	want := `{"move":[{"file":"charly.yml","line":10,"repo":"opencharly/plugin-a","tag":"v2026.300.0100","release":"v2026.351.0000"},` +
+		`{"file":"parts/db.yml","line":4,"repo":"opencharly/plugin-a","tag":"v2026.300.0100","release":"v2026.351.0000"}]}` + "\n"
 	if r.exit != 0 || r.stdout != want {
 		t.Errorf("got %+v, want %s", r, want)
 	}
@@ -172,8 +173,8 @@ func TestReconcileRefusesAndWritesNothing(t *testing.T) {
 		"a repository nothing names":            {document: places, args: []string{"opencharly/other"}, want: []string{"opencharly/other"}},
 		"a repository named at no CalVer tag":   {document: places, args: []string{"opencharly/layer-main"}, want: []string{"opencharly/layer-main"}},
 		"a host that does not answer":           {document: places, without: "opencharly/plugin-a", want: []string{"opencharly/plugin-a", "unavailable"}, asks: true},
-		"another text at the last place":        {document: strings.Replace(places, `"line":2,"column":20`, `"line":2,"column":21`, 1), want: []string{"parts/db.yml:2:21"}, asks: true},
-		"a place past the end of the document":  {document: strings.Replace(places, `"line":2,"column":20`, `"line":9,"column":9`, 1), want: []string{"parts/db.yml:9:9"}, asks: true},
+		"another text at the last place":        {document: strings.Replace(places, `"line":4,"column":19`, `"line":4,"column":20`, 1), want: []string{"parts/db.yml:4:20"}, asks: true},
+		"a place past the end of the document":  {document: strings.Replace(places, `"line":4,"column":19`, `"line":9,"column":9`, 1), want: []string{"parts/db.yml:9:9"}, asks: true},
 		"a file outside the project's root":     {document: strings.Replace(places, `parts/db.yml`, `../db.yml`, 1), want: []string{"../db.yml"}, asks: true},
 		"an answer without references or error": {document: `[{"file":"charly.yml","node":[]}]`, want: []string{"charly.yml"}},
 	} {

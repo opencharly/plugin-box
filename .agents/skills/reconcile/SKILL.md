@@ -8,7 +8,7 @@ description: |-
 
 ## When to load
 
-Before you update the tag of an `import:`, a `plugin:` or a `require:` entry, for one repository or for all.
+Before you update the tag of an `import:` or a `plugin:` entry, for one repository or for all.
 
 ## Rules
 
