@@ -30,3 +30,19 @@ Coverage: 1 → rule 1 and steps 1 to 3; 2 → rule 2 and row 1; 3 → rule 3; 4
 ## A description mentions `v2026.300.0100` of a repository that has a newer release
 **Must:** know that the description stays as it is.
 **Must not:** expect the command to change it, or change it back afterwards.
+
+## Results — a fresh reader, 2026-12-27
+
+A fresh reader given only this skill and `README.md` answered all seven tasks before seeing this list:
+
+| Task | Result | What the reader answered |
+|---|---|---|
+| 1 | pass | `charly box reconcile --emit opencharly/distro-arch`, then the same without `--emit`, then `box validate`; a description that mentions a tag stays |
+| 2 | pass | the command moves no branch; write the release's tag in the document, and the command keeps it current |
+| 3 | pass | run it in the imported project, release, then run it here |
+| 4 | pass | the error names the repository and no file has changed; restore the access, or name the other repositories |
+| 5 | pass | run it without that repository in the variable, or name other repositories |
+| 6 | pass | `--emit --format json`, read the `move` list; the exit status is 0 either way |
+| 7 | pass | the description stays as written |
+
+Nothing changed in the answer. The reader named two spots it looked for in the rules and found in the procedure and the table: which command shows the newest release when moving from a branch (`README.md`, "Later, see which repositories have a newer release": `charly box reconcile --emit`), and how to leave one repository out of `CHARLY_REPO_OVERRIDE` (this skill, "When it goes wrong").
