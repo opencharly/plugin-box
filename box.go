@@ -34,8 +34,9 @@ func (c *call) project() (string, error) {
 
 // grammar is the whole command. Each subcommand is one field, and the type of the field runs it.
 type grammar struct {
-	New      newGrammar      `cmd:"" help:"Write the files of a new project, candy or box"`
-	Validate validateGrammar `cmd:"" help:"Check the project and print the plugins it uses"`
+	New       newGrammar       `cmd:"" help:"Write the files of a new project, candy or box"`
+	Reconcile reconcileGrammar `cmd:"" help:"Move the project's repository references to the newest releases"`
+	Validate  validateGrammar  `cmd:"" help:"Check the project and print the plugins it uses"`
 }
 
 // dispatch parses the arguments of the call and runs the subcommand they name.

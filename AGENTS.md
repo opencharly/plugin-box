@@ -44,6 +44,15 @@ it first (C3), and the subcommand is written after that. Started as a process of
 `PATH` and no credentials of the user, so a program it starts by name works built in and fails fetched.
 **Done when:** no Go file outside the tests imports `os/exec`. *Detail:* `/charly-internals:design`.
 
+## `reconcile` changes a tag and nothing beside it
+
+*Enforces: C3 (D-REF-5, D-PROTO-17, D-PROTO-18).* **When:** you change what `charly box reconcile` moves or
+refuses. **Do:** take the places from core's `document` store and the release from its `release` store, find
+every error before the first byte is written, and overwrite the tag where it stands. The command never
+looks for a reference in a file: a description may name one too. **Done when:**
+`TestReconcileMovesEachOlderCalVerTag` and `TestReconcileRefusesAndWritesNothing` pass, the second with a
+case for a new error. *Detail:* `/charly-internals:design`.
+
 ## The gate
 
 Before a push, run the commands of every class the change has, in this repository's root.
@@ -56,4 +65,4 @@ Before a push, run the commands of every class the change has, in this repositor
 ## Where things are documented
 
 - `README.md` — what the command does.
-- `.agents/skills/` — how each subcommand is used: `new` and `validate`.
+- `.agents/skills/` — how each subcommand is used: `new`, `reconcile` and `validate`.
