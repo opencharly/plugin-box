@@ -65,4 +65,4 @@ Before a push, run the commands of every class the change has, in this repositor
 ## Where things are documented
 
 - `README.md` — what the command does.
-- `.agents/skills/` — how each subcommand is used: `new`, `reconcile` and `validate`.
+- `.agents/skills/` — how each subcommand is used: `build`, `new`, `reconcile` and `validate`.

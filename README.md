@@ -1,11 +1,13 @@
 # plugin-box
 
-The `box` command: writes the files of a new project, candy or box, checks a project and the plugins
-it uses, and moves its repository references to the newest releases. A box is a container image. A
+The `box` command: builds a box, writes the files of a new project, candy or box, checks a project and the
+plugins it uses, and moves its repository references to the newest releases. A box is a container image. A
 candy is a part that boxes are made of: packages, files and the checks that prove they work.
 
 ## What it provides
 
+- `charly box build <box>` — builds the box, after the box it starts from, and prints the digest of its image.
+  When the store has that image already, it builds nothing. `--form disk` asks for a disk instead.
 - `charly box new project|candy|box` — writes the files of a new project, candy or box.
 - `charly box validate` — checks the project and prints every plugin it uses: from which repository,
   at which version, and who asked for it. A declared plugin that nothing uses is an error,
@@ -54,7 +56,12 @@ The box's name and `--base` are required. `--candy` is optional and takes severa
 
 The new files carry placeholders: the repository and the registry in `shop/charly.yml`, the `TODO`
 descriptions, and the package `jq` in the candy. Replace them: no check reports one
-you left. Then check the project with `charly -C shop box validate`.
+you left. Then check the project and build the box:
+
+```bash
+charly -C shop box validate
+charly -C shop box build my-box
+```
 
 Later, see which repositories have a newer release, then move one of them, or all:
 

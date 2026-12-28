@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -16,6 +17,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/opencharly/sdk/plugintest"
+	"github.com/opencharly/spec/callerror"
 	pb "github.com/opencharly/spec/proto"
 	"github.com/opencharly/spec/spec"
 )
@@ -26,6 +28,23 @@ type core struct {
 	stores *stores
 	reply  string
 	header chan spec.CallHeader
+	built  *[]string // the requests for an artifact
+}
+
+// madeBy is the digest of what the core of the tests makes.
+var madeBy = "sha256:" + strings.Repeat("b", 64)
+
+func (c core) Build(_ context.Context, in *pb.BuildInput) (*pb.BuildOutput, error) {
+	var asked spec.BuildRequest
+	var h spec.CallHeader
+	if err := errors.Join(json.Unmarshal(in.GetBuild(), &asked), json.Unmarshal(in.GetHeaderJson(), &h)); err != nil {
+		return nil, err
+	}
+	if asked.Identity == "tool" {
+		return nil, callerror.Errorf("unmet", "tool has no `from:`, so it is no box")
+	}
+	*c.built = append(*c.built, string(h.Key)+" "+string(in.GetBuild()))
+	return &pb.BuildOutput{Build: fmt.Appendf(nil, `{"artifact":{"form":%q,"digest":%q}}`, asked.Form, madeBy)}, nil
 }
 
 func (c core) Get(_ context.Context, in *pb.GetInput) (*pb.GetOutput, error) { return c.stores.get(in) }
@@ -172,7 +191,7 @@ func TestACommandThatNeedsAProjectSaysWhereItLooked(t *testing.T) {
 // Every subcommand prints its result as JSON (D-CLI-4), in the shape its schema has.
 func TestEachSubcommandPrintsJSON(t *testing.T) {
 	closure := `{"plugin":[{"word":"http","repo":"github.com/opencharly/plugin-http","rev":"` + someRev + `","via":[["http"]],"provide":["verb:http"],"used":false,"run":"binary"}]}`
-	plugin := plugintest.Start(t, "./cmd/serve", core{header: make(chan spec.CallHeader, 1), reply: closure,
+	plugin := plugintest.Start(t, "./cmd/serve", core{header: make(chan spec.CallHeader, 1), reply: closure, built: &[]string{},
 		stores: &stores{document: `[{"file":"charly.yml","node":[],"reference":[]}]`}})
 	shop := filepath.Join(t.TempDir(), "shop")
 	for _, tc := range []struct {
@@ -183,6 +202,7 @@ func TestEachSubcommandPrintsJSON(t *testing.T) {
 		{[]string{"new", "project", shop}, `{"created":"` + shop + `/charly.yml"}`, 0},
 		{[]string{"new", "candy", "my-candy"}, `{"created":"` + shop + `/candy/my-candy/charly.yml"}`, 0},
 		{[]string{"new", "box", "my-box", "--base", "arch-image"}, `{"created":"` + shop + `/box/my-box/charly.yml"}`, 0},
+		{[]string{"build", "my-box"}, `{"artifact":{"form":"image","digest":"` + madeBy + `"}}`, 0},
 		{[]string{"reconcile"}, `{"move":[]}`, 0},
 		{[]string{"validate"}, closure, 1},
 	} {
@@ -197,6 +217,31 @@ func TestEachSubcommandPrintsJSON(t *testing.T) {
 		if r.exit != tc.exit || !reflect.DeepEqual(got, want) {
 			t.Errorf("box %q: %+v, want exit status %d and %s", tc.args, r, tc.exit, tc.want)
 		}
+	}
+}
+
+// TestBuildHasCoreMakeTheArtifact: the command names the box and the form, and prints the digest of what was made.
+func TestBuildHasCoreMakeTheArtifact(t *testing.T) {
+	built, dir := []string{}, t.TempDir()
+	plugin := plugintest.Start(t, "./cmd/serve", core{built: &built})
+	for _, form := range []string{"image", "disk"} {
+		args := []string{"build", "arch.workstation"}
+		if form != "image" {
+			args = append(args, "--form", form)
+		}
+		if r := typed(t, plugin, dir, dir, args...); r.exit != 0 || r.stdout != "arch.workstation  "+form+"  "+madeBy+"\n" {
+			t.Errorf("box %q: %+v", args, r)
+		}
+	}
+	want := []string{`kind:candy {"identity":"arch.workstation","form":"image"}`, `kind:candy {"identity":"arch.workstation","form":"disk"}`}
+	if !slices.Equal(built, want) {
+		t.Errorf("core was asked for %q, want %q", built, want)
+	}
+	if r := typed(t, plugin, dir, dir, "build", "tool"); r.exit != 1 || r.stdout != "" || !strings.Contains(r.stderr, "tool has no `from:`, so it is no box") {
+		t.Errorf("core refused, and build answered %+v", r)
+	}
+	if r := typed(t, plugintest.Start(t, "./cmd/serve", nil), dir, dir, "build", "web"); r.exit != 1 || r.stderr == "" {
+		t.Errorf("without a core that builds: %+v", r)
 	}
 }
 
@@ -224,10 +269,12 @@ func TestWhatTheCommandRefuses(t *testing.T) {
 	plugin := plugintest.Start(t, "./cmd/serve", nil)
 	dir := t.TempDir()
 	for want, args := range map[string][]string{
-		"serves: new, reconcile, validate":                      nil,
-		"unexpected argument build; this version of plugin-box": {"build", "my-box"},
-		"unknown flag":                 {"validate", "--include-disabled"},
-		`must be one of "text","json"`: {"validate", "--format", "yaml"},
+		"serves: build, new, reconcile, validate":               nil,
+		"unexpected argument merge; this version of plugin-box": {"merge", "my-box"},
+		`must be one of "image","disk"`:                         {"build", "my-box", "--form", "tar"},
+		`expected "<box>"`:                                      {"build"},
+		"unknown flag":                                          {"validate", "--include-disabled"},
+		`must be one of "text","json"`:                          {"validate", "--format", "yaml"},
 	} {
 		if r := typed(t, plugin, dir, dir, args...); r.exit != 1 || !strings.Contains(r.stderr, want) {
 			t.Errorf("box %q: %+v, want %q", args, r, want)
@@ -241,7 +288,7 @@ func TestWhatTheCommandRefuses(t *testing.T) {
 // Help is output of the call, for each subcommand, and nothing runs.
 func TestHelpGoesToTheCall(t *testing.T) {
 	plugin := plugintest.Start(t, "./cmd/serve", nil)
-	for _, args := range [][]string{{"new"}, {"new", "box"}, {"reconcile"}, {"validate"}} {
+	for _, args := range [][]string{{"build"}, {"new"}, {"new", "box"}, {"reconcile"}, {"validate"}} {
 		if r := typed(t, plugin, t.TempDir(), "", append(args, "--help")...); r.exit != 0 || !strings.Contains(r.stdout, "Usage: box "+args[0]) {
 			t.Errorf("box %q --help: %+v", args, r)
 		}
