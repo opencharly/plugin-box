@@ -5,8 +5,6 @@ plugin-box:
         The `box` command: builds a box, writes the files of a new project, candy or box, checks a project and
         the plugins it uses, and moves its repository references to the newest releases.
     module: github.com/opencharly/plugin-box
-    need:
-        host: {build: {}}
     provide:
         subcommand: {box: {}}
     step:
