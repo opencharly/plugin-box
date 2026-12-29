@@ -1,13 +1,14 @@
 # plugin-box
 
 The `box` command: builds a box, writes the files of a new project, candy or box, checks a project and the
-plugins it uses, and moves its repository references to the newest releases. A box is a container image. A
+plugins it uses, and moves its repository references to the newest releases. A box is a candy with `from:`; building it makes a container image. A
 candy is a part that boxes are made of: packages, files and the checks that prove they work.
 
 ## What it provides
 
-- `charly box build <box>` — builds the box, after the box it starts from, and prints the digest of its image.
-  When the store has that image already, it builds nothing. `--form disk` asks for a disk instead.
+- `charly box build <box>` — builds the box, after the box it starts from, and prints its form and digest.
+  When charly's store has it already, it builds nothing. `--form disk` asks for a disk instead; charly builds none yet, and it builds no box
+  that has a `check:` or `harness_check:` step, because it cannot run one yet.
 - `charly box new project|candy|box` — writes the files of a new project, candy or box.
 - `charly box validate` — checks the project and prints every plugin it uses: from which repository,
   at which version, and who asked for it. A declared plugin that nothing uses is an error,

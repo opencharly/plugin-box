@@ -15,9 +15,9 @@ Before you build a box of a project, and when a build fails or its image is not 
 1. **Name the box as the project names it**: `web`, or `arch.workstation` for the box `workstation` of the
    import `arch`. A box is a candy with `from:`; a candy without it cannot be built.
 2. **The box it starts from is built first.** You never build it yourself.
-3. **Core decides whether there is anything to do.** The digest stands for everything the box is made of. When
-   charly's store has that digest, the command prints it and builds nothing. There is no flag that builds
-   anyway: what you change in the project changes the digest.
+3. **charly decides whether there is anything to do.** The digest stands for everything the box is made of. When
+   charly's store has that digest, the command prints the same line and builds nothing. There is no flag that
+   builds anyway: what you change in the box, its candies or their files changes the digest.
 4. **It prints one line**: the box, the form and the digest.
 
    ```
@@ -43,7 +43,8 @@ Before you build a box of a project, and when a build fails or its image is not 
 |---|---|---|
 | `<name> has no from:, so it is no box` | It is a candy | Build a box that has it in its `require:` |
 | `the build failed:` and lines of output | A command of the build ended with an error | Read the last lines; correct the candy whose step or package they name |
-| `core builds no disk yet` | This charly has no build of that form | Build the image |
+| `core builds no disk yet` | This charly has no build of that form | Build the image; this charly makes no disk |
+| `the check "…" runs on the box's artifact …` | A candy of the box has a `check:` or `harness_check:` step, and this charly cannot run one, so it builds no such box | Keep the check: such a box cannot be built with this charly (opencharly/charly#1894) |
 
 ## References
 
