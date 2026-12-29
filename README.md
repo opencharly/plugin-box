@@ -7,8 +7,9 @@ candy is a part that boxes are made of: packages, files and the checks that prov
 ## What it provides
 
 - `charly box build <box>` — builds the box, after the box it starts from, and prints its form and digest.
-  When charly's store has it already, it builds nothing. `--form disk` asks for a disk instead; charly builds none yet, and it builds no box
-  that has a `check:` or `harness_check:` step, because it cannot run one yet.
+  When charly's store has it already, it builds nothing. `--form disk` asks for a disk instead; charly builds no disk, and it builds no box
+  that has a `check:` or `harness_check:` step, because it cannot run one. It takes no `--emit`, and only the
+  name of a box of the project.
 - `charly box new project|candy|box` — writes the files of a new project, candy or box.
 - `charly box validate` — checks the project and prints every plugin it uses: from which repository,
   at which version, and who asked for it. A declared plugin that nothing uses is an error,

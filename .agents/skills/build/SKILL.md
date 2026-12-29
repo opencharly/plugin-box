@@ -33,7 +33,8 @@ Before you build a box of a project, and when a build fails or its image is not 
    charly box build web
    ```
 
-   `--form disk` asks for a disk for a virtual machine in place of an image.
+   `--form disk` asks for a disk for a virtual machine in place of an image. The command takes no `--emit`, and
+   no remote node name such as `<repo>@<tag>:<name>`: only a box as the project names it.
 3. Read the exit status: 0 means the artifact is in the store. The line goes to stdout, an error to stderr. With
    `--format json` a program reads `{"artifact":{"form":"image","digest":"sha256:…"}}`.
 
