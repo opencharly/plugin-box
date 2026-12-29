@@ -119,9 +119,6 @@ func (g *reconcileGrammar) written(documents []spec.DocumentReport) ([]move, err
 			refused = append(refused, fmt.Errorf("the document %s: %w", d.File, &callerror.Error{Said: *d.Error}))
 			continue
 		}
-		if d.Reference == nil {
-			return nil, fmt.Errorf("core answered neither references nor an error for %s", d.File)
-		}
 		for _, r := range *d.Reference {
 			if len(g.Repository) > 0 && !slices.Contains(g.Repository, string(r.Repo)) || sdk.ValidateGenerated("#Release", r.Tag) != nil {
 				continue
