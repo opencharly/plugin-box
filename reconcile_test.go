@@ -175,8 +175,9 @@ func TestReconcileRefusesAndWritesNothing(t *testing.T) {
 		"a host that does not answer":           {document: places, without: "opencharly/plugin-a", want: []string{"opencharly/plugin-a", "unavailable"}, asks: true},
 		"another text at the last place":        {document: strings.Replace(places, `"line":4,"column":19`, `"line":4,"column":20`, 1), want: []string{"parts/db.yml:4:20"}, asks: true},
 		"a place past the end of the document":  {document: strings.Replace(places, `"line":4,"column":19`, `"line":9,"column":9`, 1), want: []string{"parts/db.yml:9:9"}, asks: true},
-		"a file outside the project's root":     {document: strings.Replace(places, `parts/db.yml`, `../db.yml`, 1), want: []string{"../db.yml"}, asks: true},
-		"an answer without references or error": {document: `[{"file":"charly.yml","node":[]}]`, want: []string{"charly.yml"}},
+		// The contract refuses these two answers before the command reads them.
+		"a file outside the project's root":     {document: strings.Replace(places, `parts/db.yml`, `../db.yml`, 1), want: []string{"#StoreValue: document.", ".file:"}},
+		"an answer without references or error": {document: `[{"file":"charly.yml","node":[]}]`, want: []string{"#StoreValue: document.0"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			host.document, host.release, host.asked = c.document, releases(), nil
